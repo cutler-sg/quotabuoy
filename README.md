@@ -1,55 +1,101 @@
-<p align="center"><img src="docs/icon.png" width="96" alt=""></p>
-
-# QuotaBuoy
-
-See how much AI quota you have left and when it resets. QuotaBuoy is a native macOS menu bar app and desktop widget for [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI).
+<p align="center"><img src="docs/icon.png" width="88" alt=""></p>
+<h1 align="center">QuotaBuoy</h1>
+<p align="center"><strong>Know how much AI you have left.</strong><br>
+Track Claude Code, Codex, Gemini and Grok usage limits from your Mac menu bar.<br>
+Requires a <a href="https://github.com/router-for-me/CLIProxyAPI">CLIProxyAPI</a> server and management key.</p>
 
 <p align="center">
-  <img src="docs/overview.png" width="382" alt="Four provider dials, quota windows and a reset credit expiring soon">
-  <img src="docs/history.png" width="382" alt="Weekly usage history with an even pace guide and estimated exhaustion">
+  <a href="https://github.com/cutler-sg/quotabuoy/actions/workflows/build.yml"><img alt="Build status" src="https://github.com/cutler-sg/quotabuoy/actions/workflows/build.yml/badge.svg?branch=stable"></a>
+  <a href="#installation"><img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-233858?logo=apple&amp;logoColor=white"></a>
+  <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Mac-Universal-387a86">
+  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-e45632?logo=swift&amp;logoColor=white">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-236b63"></a>
 </p>
 
-The screenshots use simulated data.
+<p align="center"><a href="#installation"><strong>Build for Mac</strong></a> · <a href="https://cutler-sg.github.io/quotabuoy/">Interactive tour</a> · <a href="#supported-providers">Providers</a> · <a href="#privacy">Privacy</a> · <a href="https://github.com/cutler-sg/quotabuoy/discussions">Discuss</a></p>
 
-## Get started
+[![QuotaBuoy on macOS with a two-account desktop widget, four menu bar dials and a Claude weekly forecast](docs/menubar-widgets.png)](https://cutler-sg.github.io/quotabuoy/)
 
-1. Download the ZIP from **Releases**, unzip it and move QuotaBuoy to Applications. Requires macOS 14 or later on Apple silicon or Intel.
-2. Open QuotaBuoy and click its menu bar icon. Select **Connect CLIProxyAPI**.
-3. Enter your proxy base URL and management key, then choose **Test & Save**. Use HTTPS or a loopback address such as `http://127.0.0.1:8317`. Only connect to a proxy you control or trust.
-4. Optionally, right-click the desktop, choose **Edit Widgets** and add QuotaBuoy. Edit the widget to pin specific account windows. Empty positions follow the accounts closest to their limits.
+## Will your quota last until reset?
 
-To explore without a proxy, quit QuotaBuoy and run `open /Applications/QuotaBuoy.app --args --demo`. Quit and reopen normally to return to live data.
+If you've used 64% of a weekly limit with four days left, you can spend about **nine percentage points a day**. QuotaBuoy compares that budget with your recent pace. Open a provider to see the history behind the estimate.
 
-## Using QuotaBuoy
+- **Check multiple accounts.** Each dial follows the most used limit for one provider. Switch between Used and Remaining across the menu bar, charts and widgets.
+- **Plan around resets.** See scheduled refills alongside expiring manual credits. Get a reminder 6, 12, 24 or 48 hours before expiry. QuotaBuoy never redeems a credit.
+- **Investigate usage drops.** Review up to 90 days of local readings. A drop before the scheduled refill is flagged as a possible early reset.
+- **Keep important windows visible.** Choose which dials stay in the menu bar. The dropdown still shows every detected provider.
 
-- **Used / Remaining** switches the rings, percentages, charts and widgets together. Each provider dial follows its most used window. Hide dials in Settings without hiding providers in the dropdown.
-- **Select a provider** to inspect accounts and limits. The main weekly chart opens first when available. Pick a different limit or browse 1, 7, 30 or 90 days of history.
-- **Time markers** show how far through each quota window you are. Estimates require consistent observations and pause after gaps or resets. An early usage drop may also be a provider correction.
-- **Calendar** opens the refill and reset credit timeline. Set expiry notifications for 6, 12, 24 or 48 hours beforehand under **Pace & Alerts**. QuotaBuoy never redeems a reset.
-- **External link** opens your proxy's quota dashboard in your default browser. The link contains no management key.
-- **Refresh** runs every 10 minutes by default. The shortest interval is 4 minutes. Rate limits can delay checks. The widget reads cached data on a schedule controlled by macOS. Keep the app running for new measurements.
+<details>
+<summary><strong>Watch the 11-second walkthrough</strong></summary>
 
-## Coverage
+![Switching between used and remaining quota, inspecting Claude's weekly chart and reviewing reset credits](docs/tour.gif)
 
-QuotaBuoy discovers enabled accounts using the v8 management API, with a v0 fallback. It supports Claude, Codex, Antigravity, xAI, Kimi and Devin through the management relay. Other providers may expose a v8 quota plugin. Some providers offer no usable quota endpoint. These accounts remain visible. Available windows, credits, reset times and model groups depend on the provider.
+</details>
 
-## Privacy
+<details>
+<summary><strong>See the small and medium widgets and dial settings</strong></summary>
 
-The app stores your management key in macOS Keychain, scoped to the endpoint. It stores the configured endpoint in local preferences. Quota requests go to your proxy. QuotaBuoy uses the proxy's relay to check upstream services without downloading OAuth credentials. No analytics service is included.
+![Two desktop widget sizes and the settings for refresh interval and visible providers](docs/settings-widgets.png)
 
-Normalized readings are retained locally for 90 days in `~/Library/Application Support/QuotaBuoy/history.sqlite`. The widget shares a snapshot and display preferences through an App Group. It has no management key or network access. Cached readings expire after 24 hours.
+</details>
 
-## Build from source
+All screenshots and examples use simulated data.
 
-Install Xcode with Swift 6 support and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Run from the repository root.
+## Installation
+
+**macOS 14 or later · Apple silicon and Intel.** The first signed download is pending. [Follow releases](https://github.com/cutler-sg/quotabuoy/releases) or build locally with Xcode, Swift 6 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
-swift test
+brew install xcodegen
+git clone https://github.com/cutler-sg/quotabuoy.git
+cd quotabuoy
 xcodegen generate
 xcodebuild -project QuotaBuoy.xcodeproj -scheme QuotaBuoy -configuration Debug -derivedDataPath .build/native build
 open .build/native/Build/Products/Debug/QuotaBuoy.app --args --demo
 ```
 
-For WidgetKit, generate with `xcodegen generate --spec widgets.yml` and select your own signing team for both targets in Xcode. Use unique identifiers for your own distribution. The shared group uses the team's identifier as its prefix.
+The demo works offline. Quit it before opening the app again without `--args --demo` for live data.
 
-Provider artwork is rendered from [CLIProxyAPI Management Center](https://github.com/router-for-me/Cli-Proxy-API-Management-Center/tree/34951f816c2f55b736616b24c2e8e5e14c7af3d4/src/assets/icons). See the [upstream MIT notice](Logos/ManagementCenter-LICENSE.txt). Provider names and trademarks belong to their respective owners. QuotaBuoy is an independent project.
+**Want desktop widgets?** Generate the project with `xcodegen generate --spec widgets.yml` instead. Open `QuotaBuoy.xcodeproj` and select the same Apple development team for both targets. Build and run the app, then right-click your desktop and choose **Edit Widgets → QuotaBuoy**. Edit a widget to pin windows, or leave slots empty for automatic ranking.
+
+## Connect CLIProxyAPI
+
+1. Click the menu bar icon and choose **Connect CLIProxyAPI**.
+2. Enter your proxy base URL and management key. Use HTTPS or a loopback address such as `http://127.0.0.1:8317`. Only connect to a proxy you trust.
+3. Choose **Test & Save**. QuotaBuoy checks account discovery before saving the key.
+4. Choose your dials in **Settings → General**. Use **Pace & Alerts** to configure forecasts and reminders.
+
+The link beside Settings opens the proxy quota dashboard in your default browser without including the management key.
+
+## Supported providers
+
+| Provider | Where the readings come from |
+| --- | --- |
+| <img src="Logos/provider-claude.png" width="16" alt=""> Claude Code | Claude account limits, model windows and manual resets |
+| <img src="Logos/provider-codex.png" width="16" alt=""> OpenAI Codex | Usage windows, additional limits, credits and reset availability |
+| <img src="Logos/provider-antigravity.png" width="16" alt=""> Google Antigravity | Gemini and other model groups reported by Antigravity |
+| <img src="Logos/provider-grok.png" width="16" alt=""> xAI Grok | Shared quota and available usage breakdowns |
+| <img src="Logos/provider-kimi-tile-black.png" width="16" alt=""> Kimi | Limits returned by the Kimi relay |
+| <img src="Logos/provider-devin.png" width="16" alt=""> Devin | Usage returned by the Devin relay |
+
+QuotaBuoy tries the v8 management API and falls back to v0. Other providers may supply a v8 quota plugin. A detected account can lack a usable quota endpoint. Such accounts remain visible. Plans and available fields vary.
+
+## Frequently asked questions
+
+**How does the forecast work?** The marker shows time elapsed or remaining. For weekly limits, QuotaBuoy compares the last 48 hours with the most recent 24. It uses the slower rate when both agree on a shortfall. Sparse data, stale readings, resets and significant gaps suppress the estimate. Provider corrections can look like early resets.
+
+**How often does it refresh?** Every 10 minutes by default, with a minimum of four minutes. Rate limiting can delay checks. Keep the app running for new measurements. WidgetKit controls when desktop widgets redraw.
+
+**Can I use a provider API key directly?** Live monitoring requires CLIProxyAPI management access. A Claude or OpenAI API key alone won't work.
+
+## Privacy
+
+Your management key stays in macOS Keychain, scoped to the endpoint. The app stores the configured URL in local preferences. Quota requests go through your proxy, which handles upstream credentials. QuotaBuoy includes no analytics service.
+
+Normalized readings stay in `~/Library/Application Support/QuotaBuoy/history.sqlite` for 90 days. Widgets read shared preferences and a local snapshot, have no network entitlement and receive no management key. Cached readings expire after 24 hours.
+
+## Project
+
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a security issue](SECURITY.md) · [MIT license](LICENSE)
+
+Provider artwork comes from [CLIProxyAPI Management Center](https://github.com/router-for-me/Cli-Proxy-API-Management-Center/tree/34951f816c2f55b736616b24c2e8e5e14c7af3d4/src/assets/icons). See the [upstream MIT notice](Logos/ManagementCenter-LICENSE.txt). Names and marks belong to their respective owners. QuotaBuoy is independent of the providers.

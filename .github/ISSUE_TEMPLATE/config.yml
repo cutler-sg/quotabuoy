@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Setup and usage questions
+    url: https://github.com/cutler-sg/quotabuoy/discussions
+    about: Ask the community about configuration and usage.
+  - name: Security report
+    url: https://github.com/cutler-sg/quotabuoy/security/advisories/new
+    about: Report a vulnerability privately.

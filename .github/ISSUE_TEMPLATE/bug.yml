@@ -1,0 +1,20 @@
+name: Bug report
+description: Report a reproducible problem with QuotaBuoy.
+body:
+  - type: markdown
+    attributes:
+      value: Use synthetic data only. Omit keys, account details, private URLs and raw responses.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Versions
+      description: Include QuotaBuoy, macOS, CLIProxyAPI and affected provider if applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you expect and what happened instead?
+    validations:
+      required: true

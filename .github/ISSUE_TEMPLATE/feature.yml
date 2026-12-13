@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest a workflow, provider or display improvement.
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe the workflow and what is missing. Use synthetic examples only.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What should change?
+      description: Describe the result you would expect and any alternatives.
+    validations:
+      required: true
