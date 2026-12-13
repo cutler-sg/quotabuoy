@@ -14,7 +14,7 @@ Requires a <a href="https://github.com/router-for-me/CLIProxyAPI">CLIProxyAPI</a
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-236b63"></a>
 </p>
 
-<p align="center"><a href="https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip"><strong>Download for Mac</strong></a> · <a href="https://cutler-sg.github.io/quotabuoy/">Interactive tour</a> · <a href="#supported-providers">Providers</a> · <a href="#privacy">Privacy</a> · <a href="https://github.com/cutler-sg/quotabuoy/discussions">Discuss</a></p>
+<p align="center"><a href="https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip"><strong>Download for Mac</strong></a> · <a href="https://cutler-sg.github.io/quotabuoy/">Interactive tour</a> · <a href="#supported-providers">Providers</a> · <a href="#privacy">Privacy</a> · <a href="https://github.com/cutler-sg/quotabuoy/issues/new/choose">Report a bug or suggest a feature</a></p>
 
 [![QuotaBuoy on macOS with a two-account desktop widget, four menu bar dials and a Claude weekly forecast](docs/menubar-widgets.png)](https://cutler-sg.github.io/quotabuoy/)
 
