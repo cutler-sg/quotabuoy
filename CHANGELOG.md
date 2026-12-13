@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [1.0.0](https://github.com/cutler-sg/quotabuoy/releases/tag/v1.0.0) · 2026-12-13
 
 - Monitor CLIProxyAPI accounts in the macOS menu bar and WidgetKit.
 - Select Used or Remaining, choose visible dials and pin account windows.

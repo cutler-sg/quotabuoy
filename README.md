@@ -8,11 +8,13 @@ Requires a <a href="https://github.com/router-for-me/CLIProxyAPI">CLIProxyAPI</a
   <a href="https://github.com/cutler-sg/quotabuoy/actions/workflows/build.yml"><img alt="Build status" src="https://github.com/cutler-sg/quotabuoy/actions/workflows/build.yml/badge.svg?branch=stable"></a>
   <a href="#installation"><img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-233858?logo=apple&amp;logoColor=white"></a>
   <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Mac-Universal-387a86">
-  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-e45632?logo=swift&amp;logoColor=white">
+  <a href="https://github.com/cutler-sg/quotabuoy/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/cutler-sg/quotabuoy?color=387a86"></a>
+  <a href="#installation"><img alt="Developer ID signed and notarized" src="https://img.shields.io/badge/Developer_ID-Notarized-236b63"></a>
+  <a href="https://github.com/cutler-sg/quotabuoy/releases"><img alt="ZIP downloads" src="https://img.shields.io/github/downloads/cutler-sg/quotabuoy/total?filter=*.zip"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-236b63"></a>
 </p>
 
-<p align="center"><a href="#installation"><strong>Build for Mac</strong></a> · <a href="https://cutler-sg.github.io/quotabuoy/">Interactive tour</a> · <a href="#supported-providers">Providers</a> · <a href="#privacy">Privacy</a> · <a href="https://github.com/cutler-sg/quotabuoy/discussions">Discuss</a></p>
+<p align="center"><a href="https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip"><strong>Download for Mac</strong></a> · <a href="https://cutler-sg.github.io/quotabuoy/">Interactive tour</a> · <a href="#supported-providers">Providers</a> · <a href="#privacy">Privacy</a> · <a href="https://github.com/cutler-sg/quotabuoy/discussions">Discuss</a></p>
 
 [![QuotaBuoy on macOS with a two-account desktop widget, four menu bar dials and a Claude weekly forecast](docs/menubar-widgets.png)](https://cutler-sg.github.io/quotabuoy/)
 
@@ -43,7 +45,22 @@ All screenshots and examples use simulated data.
 
 ## Installation
 
-**macOS 14 or later · Apple silicon and Intel.** The first signed download is pending. [Follow releases](https://github.com/cutler-sg/quotabuoy/releases) or build locally with Xcode, Swift 6 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+**macOS 14 or later · Apple silicon and Intel.** [Download QuotaBuoy 1.0.0](https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip) · [SHA-256 checksum](https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip.sha256) · [Release notes](https://github.com/cutler-sg/quotabuoy/releases/latest)
+
+Unzip the signed and notarized app, move it to Applications and open it. Click the menu bar dials to [connect your proxy](#connect-cliproxyapi). To add a desktop widget, right-click the desktop and choose **Edit Widgets → QuotaBuoy**.
+
+### Homebrew
+
+Use the project's own tap.
+
+```sh
+brew tap cutler-sg/quotabuoy https://github.com/cutler-sg/quotabuoy.git
+brew install --cask cutler-sg/quotabuoy/quotabuoy
+```
+
+### Build from source
+
+Build locally with Xcode, Swift 6 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
 brew install xcodegen
@@ -56,7 +73,7 @@ open .build/native/Build/Products/Debug/QuotaBuoy.app --args --demo
 
 The demo works offline. Quit it before opening the app again without `--args --demo` for live data.
 
-**Want desktop widgets?** Generate the project with `xcodegen generate --spec widgets.yml` instead. Open `QuotaBuoy.xcodeproj` and select the same Apple development team for both targets. Build and run the app, then right-click your desktop and choose **Edit Widgets → QuotaBuoy**. Edit a widget to pin windows, or leave slots empty for automatic ranking.
+**Building the widgets from source?** Generate the project with `xcodegen generate --spec widgets.yml` instead. Open `QuotaBuoy.xcodeproj` and select the same Apple development team for both targets. Build and run the app, then right-click your desktop and choose **Edit Widgets → QuotaBuoy**. Edit a widget to pin windows, or leave slots empty for automatic ranking.
 
 ## Connect CLIProxyAPI
 
