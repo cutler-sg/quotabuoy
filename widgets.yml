@@ -1,0 +1,44 @@
+include:
+  - project.yml
+settings:
+  base:
+    CODE_SIGN_IDENTITY: Apple Development
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) SHARED_QUOTAS
+targets:
+  QuotaBuoy:
+    dependencies:
+      - target: QuotaWidget
+        embed: true
+    entitlements:
+      path: App/Shared.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(DEVELOPMENT_TEAM).sg.cutler.QuotaBuoy.shared
+  QuotaWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Core
+        excludes: [Refresh.swift, Decode.swift, Providers.swift, History.swift, Connection.swift]
+      - Widget
+      - Logos
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: sg.cutler.QuotaBuoy.Widget
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        QuotaGroup: $(DEVELOPMENT_TEAM).sg.cutler.QuotaBuoy.shared
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widget/Shared.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups:
+          - $(DEVELOPMENT_TEAM).sg.cutler.QuotaBuoy.shared

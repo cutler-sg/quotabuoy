@@ -1,0 +1,15 @@
+name: Build
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - run: swift test
+      - name: Verify universal app and widget without signing credentials
+        run: DEVELOPMENT_TEAM=CI00000000 scripts/archive.sh CODE_SIGNING_ALLOWED=NO
