@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuotaBuoy privacy policy and support for iPhone and Mac</title>
+<meta name="description" content="How QuotaBuoy handles quota readings, private iCloud sync, local history and credentials, and how to get help.">
+<style>
+:root{color-scheme:light dark}body{max-width:660px;margin:3rem auto;padding:0 1.4rem 4rem;font:17px/1.55 -apple-system,BlinkMacSystemFont,sans-serif;color:light-dark(#182135,#e6e9f3);background:light-dark(#fbfcff,#161527)}a{color:light-dark(#145aa2,#8de9ee)}header{display:flex;align-items:center;gap:12px;font-weight:650}header a:last-child{margin-left:auto}h1,h2{letter-spacing:-.035em;line-height:1.18;margin-top:1.6em}h1{font-size:2.5rem;margin-bottom:0}small{opacity:.76}strong{font-weight:650}
+</style></head>
+<body>
+<header><img width="48" height="48" src="icon.png" alt=""><a href="./">QuotaBuoy</a><a href="#support">Support</a></header>
+<main>
+<h1>Privacy policy</h1>
+<small>Updated 15 December 2026</small>
+<p>QuotaBuoy is developed by Michael Cutler. It has no developer-operated account service, advertising, tracking or third-party analytics. Your quota readings are not sent to the developer.</p>
+<h2>On your Mac</h2>
+<p>QuotaBuoy connects to the CLIProxyAPI endpoint you select. Your proxy relays requests to the providers you use, including OpenRouter when enabled. Optional ElevenLabs monitoring uses a separate direct connection to ElevenLabs. These services process requests subject to their own policies. The app keeps keys in macOS Keychain and connection settings locally.</p>
+<p>The Mac stores normalized quota and balance history locally for up to 90 days of measurements. Local widgets read a cached snapshot. Your credentials, proxy address, history, account email, billing information and credit balances are excluded from iPhone sync.</p>
+<h2>Private iCloud sharing</h2>
+<p>In versions with iPhone support, sharing starts off. When enabled, the Mac writes the latest snapshot to your private iCloud database. This includes provider names, opaque account and window identifiers, limit labels, percentages, sample and reset times, manual reset counts, pins and display preferences. Apple provides iCloud storage and background notifications. QuotaBuoy does not operate a copy of this database.</p>
+<p>The iPhone reads this snapshot using your Apple Account. The app and widgets share a local cache. Quota readings stop displaying after 24 hours. The iPhone never requests your proxy password or provider keys. Sample mode uses fictional readings inside the app.</p>
+<h2>Your controls</h2>
+<ul><li>To pause uploads, turn off sharing in QuotaBuoy on Mac under Settings → iCloud. Pausing leaves the last snapshot in iCloud.</li>
+<li>Choose Remove shared data on the publishing Mac to clear the iCloud snapshot. A device that is offline may display cached readings until it reconnects or the readings expire.</li>
+<li>On iPhone, tap the cloud and select Clear local data to clear this phone’s cache and pause reading. Reconnect when ready.</li></ul>
+<h2 id="support">Support</h2>
+<p>For live iPhone readings, use QuotaBuoy 1.1 or later on your Mac. Use the same Apple Account on both devices, keep the Mac app running and enable sharing. Tap Check iCloud on iPhone. Development and TestFlight builds use separate iCloud environments.</p>
+<p>For help or privacy questions, <a href="https://github.com/cutler-sg/quotabuoy/issues/new/choose">open a support issue</a>. Issues are public. Do not include credentials, private endpoints, unredacted screenshots or account details.</p>
+</main></body></html>
