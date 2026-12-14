@@ -275,6 +275,32 @@
         flex-wrap: wrap;
         color: var(--muted);
       }
+      .companion {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+        align-items: center;
+        gap: 32px;
+      }
+      .companion strong {
+        display: block;
+        color: var(--foam);
+        letter-spacing: .06em;
+        font-size: 14px;
+        margin-bottom: 16px;
+      }
+      .companion p:last-child, .price small {
+        display: block;
+        color: var(--muted);
+        font-size: 15px;
+        margin: 16px 0 0;
+      }
+      .price {
+        background: linear-gradient(135deg, #183862, #0c294b);
+        padding: clamp(24px, 4vw, 52px);
+        border-radius: 24px;
+        font-size: 20px;
+      }
+      .price strong { font-size: 44px; letter-spacing: -.04em; }
       @media (max-width: 850px) {
         .hero,
         .tour {
@@ -355,7 +381,7 @@
       <nav class="wrap" aria-label="Main">
         <a href="./" class="brand"><img src="icon.png" alt="" />QuotaBuoy</a>
         <div class="links">
-          <a href="#tour">Tour</a><a href="#install">Get started</a
+          <a href="#tour">Tour</a><a href="#install">Pricing</a
           ><a href="https://github.com/cutler-sg/quotabuoy">GitHub ↗</a>
         </div>
       </nav>
@@ -367,7 +393,7 @@
             bar. Connect CLIProxyAPI to see when each account resets.
           </p>
           <div class="buttons">
-            <a href="https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip" class="primary">Download for Mac</a
+            <a href="https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip" class="primary">Free Mac download</a
             ><a href="#tour" class="secondary">Explore the app ↓</a>
           </div>
         </div>
@@ -447,7 +473,7 @@
         </div>
       </section>
       <section class="install" id="install">
-        <h2>Try it on your Mac.</h2>
+        <h2>Free on Mac.</h2>
         <p>
           QuotaBuoy 1.0.0 is signed and notarized for macOS 14 or later on Apple
           silicon and Intel. Unzip it and move the app to Applications. Connect your own
@@ -466,11 +492,28 @@
           >
         </div>
       </section>
+      <section class="install companion" aria-labelledby="companion">
+        <div>
+          <strong>COMING SOON · iPHONE + APPLE WATCH</strong>
+          <h2 id="companion">Take your quotas with you.</h2>
+          <p>Check your next refill on the Lock Screen or glance at your wrist
+            mid-session. The iPhone companion includes Apple Watch complications
+            and Home Screen widgets.</p>
+          <p>Live readings require QuotaBuoy 1.1 or later running on your Mac,
+            CLIProxyAPI and the same Apple Account on both devices. The current
+            Mac download doesn’t support sharing yet.</p>
+        </div>
+        <div class="price">
+          <strong>US$4.99</strong>
+          One purchase for iPhone and Apple Watch. No subscription.
+          <small>Local App Store prices vary.</small>
+        </div>
+      </section>
     </main>
     <footer class="wrap">
       <span>QuotaBuoy · MIT license</span>
       <div class="links">
-        <a href="https://github.com/cutler-sg/quotabuoy#privacy">Privacy</a
+        <a href="privacy.html">Privacy</a
         ><a href="https://github.com/cutler-sg/quotabuoy/issues/new/choose"
           >Feedback</a
         ><a href="https://github.com/cutler-sg/quotabuoy">Source</a>
