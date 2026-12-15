@@ -1,6 +1,6 @@
 cask "quotabuoy" do
-  version "1.0.0"
-  sha256 "8147098fbd09b999016e2a4ac59b26002594ebef0c48869497864af61f34698e"
+  version "1.1.0"
+  sha256 "599b92ae750350e6b09026821c2f16dc2ea58e04171bce863e1acec2f3f61bdf"
 
   url "https://github.com/cutler-sg/quotabuoy/releases/download/v#{version}/QuotaBuoy-#{version}-macOS.zip"
   name "QuotaBuoy"

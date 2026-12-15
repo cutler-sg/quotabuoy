@@ -14,7 +14,7 @@ Requires a <a href="https://github.com/router-for-me/CLIProxyAPI">CLIProxyAPI</a
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-236b63"></a>
 </p>
 
-<p align="center"><a href="https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip"><strong>Download for Mac</strong></a> · <a href="https://cutler-sg.github.io/quotabuoy/">Interactive tour</a> · <a href="#supported-providers">Providers</a> · <a href="#privacy">Privacy</a> · <a href="https://github.com/cutler-sg/quotabuoy/issues/new/choose">Report a bug or suggest a feature</a></p>
+<p align="center"><a href="https://github.com/cutler-sg/quotabuoy/releases/download/v1.1.0/QuotaBuoy-1.1.0-macOS.zip"><strong>Download for Mac</strong></a> · <a href="https://cutler-sg.github.io/quotabuoy/">Interactive tour</a> · <a href="#supported-providers">Providers</a> · <a href="#privacy">Privacy</a> · <a href="https://github.com/cutler-sg/quotabuoy/issues/new/choose">Report a bug or suggest a feature</a></p>
 
 [![QuotaBuoy on macOS with a two-account desktop widget, four menu bar dials and a Claude weekly forecast](docs/menubar-widgets.png)](https://cutler-sg.github.io/quotabuoy/)
 
@@ -45,7 +45,7 @@ All screenshots and examples use simulated data.
 
 ## Installation
 
-**macOS 14 or later · Apple silicon and Intel.** [Download QuotaBuoy 1.0.0](https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip) · [SHA-256 checksum](https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip.sha256) · [Release notes](https://github.com/cutler-sg/quotabuoy/releases/latest)
+**macOS 14 or later · Apple silicon and Intel.** [Download QuotaBuoy 1.1.0](https://github.com/cutler-sg/quotabuoy/releases/download/v1.1.0/QuotaBuoy-1.1.0-macOS.zip) · [SHA-256 checksum](https://github.com/cutler-sg/quotabuoy/releases/download/v1.1.0/QuotaBuoy-1.1.0-macOS.zip.sha256) · [Release notes](https://github.com/cutler-sg/quotabuoy/releases/latest)
 
 Unzip the signed and notarized app, move it to Applications and open it. Click the menu bar dials to [connect your proxy](#connect-cliproxyapi). To add a desktop widget, right-click the desktop and choose **Edit Widgets → QuotaBuoy**.
 
