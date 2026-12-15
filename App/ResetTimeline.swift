@@ -26,7 +26,8 @@ struct ResetTimeline: View {
             Label("Next manual reset expiry", systemImage: "bell").foregroundStyle(.orange).font(
               .callout)
             Text(
-              next.account.title + " · " + next.date.formatted(.relative(presentation: .numeric))
+              snapshot.title(next.account, monitor.options) + " · "
+                + next.date.formatted(.relative(presentation: .numeric))
             ).font(.title3.weight(.semibold))
             Text(next.grant?.label ?? "Manual reset").font(.caption).foregroundStyle(.secondary)
           }.frame(maxWidth: .infinity, alignment: .leading).padding(15).background(
@@ -41,9 +42,7 @@ struct ResetTimeline: View {
             HStack(spacing: 9) {
               ProviderMark(provider: event.account.provider).frame(width: 18, height: 18)
               VStack(alignment: .leading, spacing: 2) {
-                let repeated =
-                  snapshot.accounts.filter { $0.provider == event.account.provider }.count > 1
-                Text(event.account.title + (repeated ? " " + event.account.shortID : ""))
+                Text(snapshot.title(event.account, monitor.options))
                   .fontWeight(.medium)
                 if let grant = event.grant {
                   Text("\(grant.count)× credit expires" + (grant.paused ? " · paused" : ""))
@@ -65,7 +64,9 @@ struct ResetTimeline: View {
           Divider()
         }
         ForEach(snapshot.accounts.filter { $0.usage?.grantIssue != nil }) { account in
-          Text(account.title + " · Reset details unavailable").font(.caption).padding(.top, 8)
+          Text(snapshot.title(account, monitor.options) + " · Reset details unavailable").font(
+            .caption
+          ).padding(.top, 8)
         }
         Text(
           events.isEmpty

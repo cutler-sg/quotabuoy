@@ -22,7 +22,7 @@ Requires a <a href="https://github.com/router-for-me/CLIProxyAPI">CLIProxyAPI</a
 
 If you've used 64% of a weekly limit with four days left, you can spend about **nine percentage points a day**. QuotaBuoy compares that budget with your recent pace. Open a provider to see the history behind the estimate.
 
-- **Check multiple accounts.** Each dial follows the most used limit for one provider. Switch between Used and Remaining across the menu bar, charts and widgets.
+- **Check multiple accounts.** Expand each provider to compare accounts. The first pin controls the ring, the second stays in the overview and clearing both restores the weekly default. Switch between Used and Remaining across the menu bar, charts and widgets.
 - **Plan around resets.** See scheduled refills alongside expiring manual credits. Get a reminder 6, 12, 24 or 48 hours before expiry. QuotaBuoy never redeems a credit.
 - **Investigate usage drops.** Review up to 90 days of local readings. A drop before the scheduled refill is flagged as a possible early reset.
 - **Keep important windows visible.** Choose which dials stay in the menu bar. The dropdown still shows every detected provider.
@@ -84,6 +84,12 @@ The demo works offline. Quit it before opening the app again without `--args --d
 
 The link beside Settings opens the proxy quota dashboard in your default browser without including the management key.
 
+## Optional iPhone and Apple Watch sharing
+
+The free Mac app gathers readings from CLIProxyAPI. In Settings → Accounts, choose nicknames and which providers to expand. For the upcoming companion, enable Settings → iCloud → Share quota readings with iPhone. Use the same Apple Account on both devices. The iPhone displays snapshots from your Mac and does not query providers directly. Keep the Mac app running for fresh readings. Sharing is off by default.
+
+For a build with the publisher included, generate with `xcodegen generate --spec mac.yml`. Custom signing requires your own registered identifiers, App Group and iCloud container. Use the signed release for compatibility with the official companion. This repository contains the Mac app and publisher. The iPhone and Watch apps are distributed separately.
+
 ## Supported providers
 
 | Provider | Where the readings come from |
@@ -94,6 +100,8 @@ The link beside Settings opens the proxy quota dashboard in your default browser
 | <img src="Logos/provider-grok.png" width="16" alt=""> xAI Grok | Shared quota and available usage breakdowns |
 | <img src="Logos/provider-kimi-tile-black.png" width="16" alt=""> Kimi | Limits returned by the Kimi relay |
 | <img src="Logos/provider-devin.png" width="16" alt=""> Devin | Usage returned by the Devin relay |
+
+Optional credit monitoring is under Settings → Credits. OpenRouter uses the v8 relay. ElevenLabs uses a separate restricted API key stored in Keychain and sent directly to ElevenLabs. Neither balance is shared with iPhone.
 
 QuotaBuoy tries the v8 management API and falls back to v0. Other providers may supply a v8 quota plugin. A detected account can lack a usable quota endpoint. Such accounts remain visible. Plans and available fields vary.
 

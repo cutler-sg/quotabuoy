@@ -30,17 +30,32 @@ extension Connection {
 
   func store(_ token: String) throws {
     guard case .custom = self else { throw Failure.invalid }
+    try Self.save(token, query: query, label: "QuotaBuoy · CLIProxyAPI")
+  }
+
+  private static var elevenQuery: [CFString: Any] {
+    [
+      kSecClass: kSecClassGenericPassword, kSecAttrService: "sg.cutler.QuotaBuoy.elevenlabs",
+      kSecAttrAccount: "api.elevenlabs.io",
+    ]
+  }
+  static func elevenKey() throws -> String { try read(elevenQuery) }
+  static func saveElevenKey(_ key: String) throws {
+    try save(key, query: elevenQuery, label: "QuotaBuoy · ElevenLabs")
+  }
+
+  private static func save(_ token: String, query: [CFString: Any], label: String) throws {
     let values: [CFString: Any] = [kSecValueData: Data(token.utf8)]
     var item = query
-    item[kSecAttrLabel] = "QuotaBuoy · CLIProxyAPI"
+    item[kSecAttrLabel] = label
     item[kSecValueData] = values[kSecValueData]
     let status = SecItemAdd(item as CFDictionary, nil)
     if status == errSecDuplicateItem {
       guard SecItemUpdate(query as CFDictionary, values as CFDictionary) == errSecSuccess else {
-        throw Failure(message: "Keychain could not update the management key.")
+        throw Failure(message: "Keychain could not update the key.")
       }
     } else if status != errSecSuccess {
-      throw Failure(message: "Keychain could not save the management key.")
+      throw Failure(message: "Keychain could not save the key.")
     }
   }
 

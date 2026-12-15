@@ -20,7 +20,7 @@ targets:
     platform: macOS
     sources:
       - path: Core
-        excludes: [Refresh.swift, Decode.swift, Providers.swift, History.swift, Connection.swift]
+        excludes: [Refresh.swift, Decode.swift, Providers.swift, History.swift, Credits.swift, Highlights.swift, Connection.swift, Projection.swift, Mirror.swift, Publication.swift]
       - Widget
       - Logos
     settings:

@@ -2,7 +2,7 @@
 # Verify a Developer ID export before submitting it to Apple and packaging the result.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-out="$PWD/.build/distribution"
+out="${QUOTABUOY_OUTPUT:-$PWD/.build/distribution}"
 app="$out/export/QuotaBuoy.app"
 widget="$app/Contents/PlugIns/QuotaWidget.appex"
 verify() {

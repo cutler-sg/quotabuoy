@@ -27,8 +27,10 @@ enum Alerts {
         let id = account.id + "-" + String(expiry.timeIntervalSince1970)
         obsolete.remove(id)
         let delay = expiry.timeIntervalSince(now) - options.lead
+        let title = snapshot.title(account, options) + " · reset expiry"
         if let current = pending.first(where: { $0.identifier == id }) {
-          if let fire = (current.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate(),
+          if current.content.title == title,
+            let fire = (current.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate(),
             abs(fire.timeIntervalSince(now) - max(1, delay)) < 5
           {
             continue
@@ -41,7 +43,7 @@ enum Alerts {
         }
         guard !Task.isCancelled else { return }
         let content = UNMutableNotificationContent()
-        content.title = "\(account.title) · reset expiry"
+        content.title = title
         content.body =
           "Manual resets expire \(expiry.formatted(date:.abbreviated,time:.shortened)). Check availability in QuotaBuoy."
         content.sound = .default
@@ -57,5 +59,22 @@ enum Alerts {
     center.removePendingNotificationRequests(withIdentifiers: Array(obsolete))
     for key in obsolete { sent.removeValue(forKey: key) }
     UserDefaults.standard.set(sent, forKey: "expiryAlerts")
+  }
+}
+
+extension Alerts {
+  static let earlyKey = "notifyEarlyResets"
+
+  static func notify(_ reset: EarlyReset, reading: Reading, title: String) async {
+    guard UserDefaults.standard.bool(forKey: earlyKey) else { return }
+    let content = UNMutableNotificationContent()
+    content.title = title + " · Possible early reset"
+    content.body =
+      reading.limit.displayName + " usage fell before its scheduled reset (" + reset.change + ")."
+    content.userInfo = ["target": reading.id, "date": reset.date.timeIntervalSince1970]
+    let request = UNNotificationRequest(
+      identifier: "early-\(reading.id)-\(reset.date.timeIntervalSince1970)",
+      content: content, trigger: nil)
+    try? await UNUserNotificationCenter.current().add(request)
   }
 }

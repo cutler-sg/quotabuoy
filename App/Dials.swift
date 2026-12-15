@@ -52,16 +52,18 @@ struct MenuLabel: View {
 
   var body: some View {
     let snapshot = monitor.snapshot
-    let dials = snapshot.menuDials(hidden: hidden)
+    let dials = snapshot.menuDials(hidden: hidden, options: monitor.options)
     let urgent = snapshot.accounts.contains {
       $0.usage?.grants?.contains { $0.urgent(.now, lead: monitor.options.lead) } == true
     }
     let warning =
-      snapshot.windows.contains { $0.used >= 90 } || snapshot.issue != nil
+      monitor.visibleCredits.contains { $0.low(monitor.creditSettings) }
+      || snapshot.windows.contains { $0.used >= 90 } || snapshot.issue != nil
       || snapshot.accounts.contains { $0.issue != nil || ($0.usage?.balance ?? 20) < 20 }
     let strip = DialStrip(dials: dials, urgent: urgent, warning: warning, remaining: remaining)
     let summary = dials.map { dial in
-      dial.title + " "
+      (dial.primary.map { snapshot.title($0.account, monitor.options) } ?? dial.title)
+        + (dial.pins == nil ? " " : " · " + (dial.peak?.displayName ?? "Pin unavailable") + " ")
         + (dial.peak.map { remaining ? $0.remainingPercent + " remaining" : $0.percent + " used" }
           ?? "no percentage")
         + (dial.stale ? " · check account" : "")

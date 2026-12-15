@@ -1,6 +1,10 @@
 import Foundation
 
 struct DisplayOptions: Codable, Equatable, Sendable {
+  // Optional so older saved display settings decode without losing preferences.
+  private(set) var overviewPins: [String: OverviewPins]?
+  private(set) var aliases: [String: String]?
+  private var collapsedGroups: Set<String>?
   var remaining = false
   var markers = true
   var estimates = true
@@ -57,7 +61,7 @@ extension Account {
   var shortID: String { "#" + id.prefix(4).uppercased() }
 }
 
-struct QuotaTarget: Hashable, Sendable {
+struct QuotaTarget: Codable, Hashable, Sendable {
   let account: String
   let label: String
   var id: String { account + "/" + label }
@@ -81,14 +85,6 @@ extension Snapshot {
   var readings: [Reading] {
     accounts.flatMap { account in
       (account.usage?.windows ?? []).map { Reading(account: account, limit: $0) }
-    }
-  }
-
-  func firstRisk(_ now: Date, options: DisplayOptions) -> Reading? {
-    readings.filter {
-      $0.account.fresh(now, options) && $0.limit.risk(at: now, options: options) != nil
-    }.min {
-      ($0.limit.pace?.exhaustion ?? .distantFuture) < ($1.limit.pace?.exhaustion ?? .distantFuture)
     }
   }
 
@@ -132,5 +128,93 @@ extension Snapshot {
       taken.insert(next.account.id)
       return next
     }
+  }
+}
+
+struct OverviewPins: Codable, Equatable, Sendable {
+  let primary: QuotaTarget
+  let secondary: QuotaTarget?
+
+  init(_ primary: QuotaTarget, _ secondary: QuotaTarget? = nil) {
+    self.primary = primary
+    self.secondary = primary == secondary ? nil : secondary
+  }
+
+  static func toggling(_ target: QuotaTarget, in current: Self?) -> Self? {
+    guard let current else { return Self(target) }
+    if target == current.primary { return current.secondary.map { Self($0) } }
+    if target == current.secondary { return Self(current.primary) }
+    guard current.secondary == nil else { return current }
+    return Self(current.primary, target)
+  }
+
+}
+
+extension DisplayOptions {
+  subscript(pins provider: String, connection connection: String?) -> OverviewPins? {
+    get { overviewPins?[(connection ?? "local") + "/" + provider] }
+    set {
+      if overviewPins == nil { overviewPins = [:] }
+      overviewPins?[(connection ?? "local") + "/" + provider] = newValue
+    }
+  }
+}
+
+extension DisplayOptions {
+  subscript(alias account: Account, connection connection: String?) -> String? {
+    get { aliases?[(connection ?? "local") + "/" + account.provider + "/" + account.id] }
+    set {
+      let key = (connection ?? "local") + "/" + account.provider + "/" + account.id
+      if let newValue, !AccountAlias.valid(newValue) { return }
+      if aliases == nil { aliases = [:] }
+      aliases?[key] = newValue
+    }
+  }
+
+  subscript(collapsed provider: String, connection connection: String?) -> Bool {
+    get { collapsedGroups?.contains((connection ?? "local") + "/" + provider) == true }
+    set {
+      let key = (connection ?? "local") + "/" + provider
+      if newValue {
+        if collapsedGroups == nil { collapsedGroups = [] }
+        collapsedGroups?.insert(key)
+      } else {
+        collapsedGroups?.remove(key)
+      }
+    }
+  }
+}
+
+extension Snapshot {
+  func accountCode(_ account: Account) -> String {
+    let peers = accounts.filter { $0.provider == account.provider && $0.id != account.id }
+    var n = 4
+    while n < account.id.count && peers.contains(where: { $0.id.prefix(n) == account.id.prefix(n) })
+    {
+      n += 1
+    }
+    return "#" + account.id.prefix(n).uppercased()
+  }
+
+  func nickname(_ account: Account, _ options: DisplayOptions) -> String {
+    options[alias: account, connection: connectionID] ?? accountCode(account)
+  }
+
+  func title(_ account: Account, _ options: DisplayOptions) -> String {
+    if accounts.contains(where: { $0.provider == account.provider && $0.id != account.id })
+      || options[alias: account, connection: connectionID] != nil
+    {
+      return account.title + " · " + nickname(account, options)
+    }
+    return account.title
+  }
+}
+
+extension Account {
+  func overviewTargets(_ pins: OverviewPins?) -> [QuotaTarget] {
+    let pinned = [pins?.primary, pins?.secondary].compactMap { $0 }.filter { $0.account == id }
+    if !pinned.isEmpty { return pinned }
+    guard let limit = usage?.chartWindow(selected: nil) else { return [] }
+    return [QuotaTarget(account: id, label: limit.label)]
   }
 }

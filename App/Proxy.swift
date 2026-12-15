@@ -229,3 +229,87 @@ actor Proxy: Source {
   }
   var retry: Date? { throttle?.retry }
 }
+
+extension Proxy {
+  func routerBalances(previous: [CreditAccount], at now: Date) async throws -> [CreditAccount] {
+    guard let management, management.v8 else { throw Failure(message: "Requires CLIProxyAPI v8") }
+    let config = try await send(
+      management.url.appending(path: "config/api-keys/openai-compatibility"), key: management.key)
+    let refs = try RouterDiscovery.indices(config)
+    var accounts = [CreditAccount]()
+    for ref in refs {
+      let id = Credential(
+        provider: "openrouter", index: ref, endpointID: connection.endpoint.identifier
+      ).id
+      var account = previous.first { $0.id == id } ?? CreditAccount(id: id, provider: .router)
+      if (account.retry ?? .distantPast) <= now {
+        func request(_ route: String) async throws -> Decode.Object {
+          let payload =
+            [
+              "auth_index": ref, "method": "GET", "url": "https://openrouter.ai/api/v1/" + route,
+              "header": ["Authorization": "Bearer $TOKEN$", "Accept": "application/json"],
+            ] as Decode.Object
+          let data = try await send(
+            management.url.appending(path: "requests/api-call"), key: management.key,
+            body: JSONSerialization.data(withJSONObject: payload))
+          return try Decode.payload(data)
+        }
+        do {
+          let wallet: Decode.Object?
+          do { wallet = try await request("credits") } catch let error as Failure
+            where error.retry == nil
+          { wallet = nil }
+          let key: Decode.Object?
+          do { key = try await request("key") } catch {
+            guard wallet != nil else { throw error }
+            key = nil
+            account.retry = (error as? Failure)?.retry
+          }
+          let retry = account.retry
+          account.record(try CreditReport.router(account: wallet, key: key), at: now)
+          if let retry, retry > now { account.retry = retry }
+        } catch {
+          account.error = (error as? Failure)?.message ?? "OpenRouter unavailable"
+          account.retry = (error as? Failure)?.retry
+        }
+      }
+      accounts.append(account)
+    }
+    return accounts
+  }
+
+  static func elevenLabs(key: String, analytics: Bool, now: Date) async throws -> CreditReport {
+    func fetch(_ path: String, body: Data? = nil) async throws -> Data {
+      var request = URLRequest(url: URL(string: "https://api.elevenlabs.io/v1/" + path)!)
+      request.setValue(key, forHTTPHeaderField: "xi-api-key")
+      if let body {
+        request.httpMethod = "POST"
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      }
+      let (data, response) = try await session.data(for: request)
+      guard let http = response as? HTTPURLResponse else { throw Failure.invalid }
+      guard (200...299).contains(http.statusCode) else {
+        throw Failure.status(
+          http.statusCode, management: false, after: http.value(forHTTPHeaderField: "Retry-After"),
+          now: now)
+      }
+      return data
+    }
+    var report = try CreditReport.eleven(await fetch("user/subscription"))
+    if analytics {
+      let end = Int(now.timeIntervalSince1970 * 1000)
+      let query: Decode.Object = [
+        "start_time": end - 7 * 86_400_000, "end_time": end,
+        "interval_seconds": 86400, "group_by": ["product_type"],
+      ]
+      do {
+        let data = try await fetch(
+          "workspace/analytics/query/usage-by-product-over-time",
+          body: JSONSerialization.data(withJSONObject: query))
+        report.products = try CreditReport.productUsage(data)
+      } catch { report.issue = "Workspace usage unavailable" }
+    }
+    return report
+  }
+}

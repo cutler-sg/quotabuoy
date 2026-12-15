@@ -234,7 +234,7 @@ struct Fake: Source {
   snapshot.accounts.append(Account(id: "second", provider: "claude", usage: Usage(windows: [peak])))
   let all = snapshot.menuDials(hidden: "")
   #expect(all.map(\.id) == ["claude", "codex", "antigravity", "xai"])
-  #expect(all.first?.peak == peak)
+  #expect(all.first?.peak?.used == 4)
   #expect(snapshot.menuDials(hidden: "claude,xai").map(\.id) == ["codex", "antigravity"])
   #expect(snapshot.menuDials(hidden: "claude,codex,antigravity,xai").isEmpty)
   #expect(snapshot.accounts.count == 5)
@@ -403,10 +403,19 @@ struct Fake: Source {
     #expect(window.forecast(changed, at: now) == nil)
   }
   var a = Account(id: "a", provider: "claude", usage: Usage(windows: [window]), fetched: now)
-  #expect(Snapshot(accounts: [a]).firstRisk(now, options: options)?.account.id == "a")
-  #expect(Snapshot(accounts: [a]).firstRisk(now.addingTimeInterval(1800), options: options) == nil)
+  func showsRisk(_ date: Date) -> Bool {
+    let snapshot = Snapshot(accounts: [a])
+    if case .risk = snapshot.highlights(
+      at: date, options: options, dials: snapshot.providers, notices: []
+    ).first {
+      return true
+    }
+    return false
+  }
+  #expect(showsRisk(now))
+  #expect(!showsRisk(now.addingTimeInterval(1800)))
   a.issue = "Offline"
-  #expect(Snapshot(accounts: [a]).firstRisk(now, options: options) == nil)
+  #expect(!showsRisk(now))
 }
 
 @Test func proxyDashboard() throws {
@@ -444,4 +453,169 @@ struct Fake: Source {
   var gap = samples
   gap.remove(at: 4)
   #expect(window.forecast(gap, at: now) == nil)
+}
+
+@Test func overviewPinsFollowAccountAndWindow() throws {
+  var snapshot = Snapshot.example(at: now)
+  let weekly = QuotaTarget(account: "e1c9", label: "Weekly")
+  let other = QuotaTarget(account: "a48d", label: "Weekly")
+  let pins = OverviewPins(weekly, other)
+  var options = DisplayOptions(remaining: true)
+  options[pins: "claude", connection: nil] = pins
+  let saved = try JSONEncoder().encode(options)
+  options = try JSONDecoder().decode(DisplayOptions.self, from: saved)
+  snapshot.accounts.reverse()
+  let dial = try #require(snapshot.menuDials(hidden: "", options: options).first)
+  #expect(dial.primary?.target == weekly)
+  #expect(dial.peak?.used == 4)
+  #expect(dial.secondary?.limit.used == 42)
+  #expect(snapshot.windows.contains { $0.used >= 90 })
+  #expect(snapshot.menuDials(hidden: "claude", options: options).allSatisfy { $0.id != "claude" })
+  snapshot.connectionID = "another"
+  #expect(snapshot.providers(options: options).first?.peak?.used == 42)
+  snapshot.connectionID = nil
+  snapshot.accounts.removeAll { $0.id == weekly.account }
+  let missing = try #require(snapshot.providers(options: options).first)
+  #expect(missing.stale && missing.peak == nil)
+  #expect(missing.secondary?.target == other)
+  options[pins: "claude", connection: nil] = nil
+  #expect(snapshot.providers(options: options).first?.peak?.used == 42)
+}
+
+@Test func overviewSlotsAndLegacyDisplaySettings() throws {
+  var options = try JSONDecoder().decode(
+    DisplayOptions.self,
+    from: data(
+      #"{"remaining":true,"markers":false,"estimates":true,"reminders":false,"leadHours":12,"interval":300}"#
+    ))
+  #expect(options.remaining && !options.markers && options.overviewPins == nil)
+  var snapshot = Snapshot.dashboardExample(at: now)
+  let limits = snapshot.readings.filter { $0.account.provider == "antigravity" }
+  let weekly = limits[0].target
+  let session = limits[1].target
+  func toggle(_ target: QuotaTarget) {
+    options[pins: "antigravity", connection: nil] = OverviewPins.toggling(
+      target, in: options[pins: "antigravity", connection: nil])
+  }
+  toggle(session)
+  #expect(dial()?.primary?.target == session)
+  toggle(weekly)
+  #expect(dial()?.pins == OverviewPins(session, weekly))
+  toggle(limits[2].target)
+  #expect(dial()?.pins == OverviewPins(session, weekly))
+  toggle(weekly)
+  #expect(dial()?.pins == OverviewPins(session))
+  toggle(weekly)
+  toggle(session)
+  #expect(dial()?.pins == OverviewPins(weekly))
+  toggle(weekly)
+  #expect(dial()?.pins == nil)
+  snapshot.accounts[0].usage?.windows[1] = WindowLimit(label: session.label, used: 97)
+  func dial() -> ProviderDial? {
+    snapshot.providers(options: options).first { $0.id == "antigravity" }
+  }
+  #expect(dial()?.primary?.target == weekly)
+  #expect(dial()?.secondary == nil)
+  toggle(weekly)
+  toggle(session)
+  #expect(dial()?.secondary?.limit.used == 97)
+  snapshot.accounts[0].usage?.windows.remove(at: 1)
+  #expect(dial()?.secondary == nil)
+  #expect(dial()?.stale == true)
+}
+
+@Test func earlyResetNoticesOnlyForNewSuccessfulSamples() async throws {
+  let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: directory) }
+  let store = History(location: directory.appending(path: "test.sqlite"))
+  let start = Date.now
+  func check(_ seconds: Double, _ used: Double, issue: String? = nil) async throws -> [EarlyReset] {
+    let date = start.addingTimeInterval(seconds)
+    let window = WindowLimit(
+      label: "Gemini · Weekly", used: used, reset: start.addingTimeInterval(3600))
+    let account = Account(
+      id: "A", provider: "antigravity", usage: Usage(windows: [window]), fetched: date, issue: issue
+    )
+    return try await store.measured(Snapshot(accounts: [account], checked: date)).1
+  }
+  #expect(try await check(0, 78).isEmpty)
+  #expect(try await check(100, 0, issue: "Offline").isEmpty)
+  let events = try await check(600, 3)
+  #expect(
+    events == [
+      EarlyReset(
+        target: QuotaTarget(account: "A", label: "Gemini · Weekly"),
+        date: start.addingTimeInterval(600), before: 78, after: 3)
+    ])
+  #expect(try await check(1200, 2.5).isEmpty)
+  #expect(try await check(1800, 12).isEmpty)
+  #expect(try await check(3480, 0).isEmpty)
+}
+
+@Test func bannerFollowsPrimaryThenOtherWindowsAndCredits() {
+  var snapshot = Snapshot.dashboardExample(at: now)
+  var options = DisplayOptions(leadHours: 6)
+  let gemini = snapshot.readings[1]
+  func ids() -> [String] {
+    snapshot.highlights(
+      at: now, options: options, dials: snapshot.providers(options: options), notices: []
+    ).map(\.id)
+  }
+  #expect(ids() == ["refill/d/Weekly", "refill/" + gemini.id, "expiry/c"])
+  options[pins: "antigravity", connection: nil] = OverviewPins(
+    gemini.target, snapshot.readings[0].target)
+  #expect(ids().first == "refill/" + gemini.id)
+  options.remaining = true
+  #expect(ids().first == "refill/" + gemini.id)
+  options[pins: "antigravity", connection: nil] = nil
+  snapshot.accounts[0].usage?.windows[1] = WindowLimit(
+    label: gemini.limit.label, used: 94, reset: now.addingTimeInterval(300))
+  #expect(ids() == ["risk/" + gemini.id, "refill/d/Weekly", "expiry/c"])
+}
+
+@Test func warningsPrecedeRoutineRefills() {
+  var snapshot = Snapshot.dashboardExample(at: now)
+  let target = snapshot.readings[0].target
+  let notice = EarlyReset(target: target, date: now, before: 78, after: 3)
+  snapshot.accounts[1].issue = "Offline"
+  snapshot.accounts[3].usage?.windows[0] = WindowLimit(label: "Weekly", used: 98)
+  let messages = snapshot.highlights(
+    at: now, options: DisplayOptions(), dials: snapshot.providers, notices: [notice])
+  #expect(
+    messages.prefix(4).map(\.id) == ["stale/b", "risk/d/Weekly", "expiry/c", "early/" + target.id])
+  #expect(Set(messages.map(\.id)).count == messages.count)
+}
+
+@Test func multiAccountPinsAndWarnings() throws {
+  let now = Date.now
+  let week = WindowLimit(label: "Weekly", used: 12)
+  let short = WindowLimit(label: "5 hours", used: 96)
+  let work = Account(
+    id: "abcd123", provider: "codex", usage: Usage(windows: [short, week]), fetched: now)
+  let personal = Account(
+    id: "abcd215", provider: "codex", usage: Usage(windows: [week]), fetched: now)
+  let snapshot = Snapshot(accounts: [personal, work])
+  #expect(snapshot.accountCode(work) == "#ABCD1")
+  #expect(snapshot.accountCode(personal) == "#ABCD2")
+  let first = try #require(personal.overviewTargets(nil).first)
+  let second = try #require(work.overviewTargets(nil).first)
+  #expect(second.label == "Weekly")
+  var options = DisplayOptions()
+  options[pins: "codex", connection: nil] = OverviewPins(first, second)
+  let dials = snapshot.providers(options: options)
+  #expect(dials.count == 1)
+  #expect(dials.first?.primary?.target == first)
+  #expect(dials.first?.secondary?.target == second)
+  guard
+    case .risk(let reading) = snapshot.highlights(
+      at: now, options: options, dials: dials, notices: []
+    ).first
+  else {
+    Issue.record("Missing risk on an unpinned window")
+    return
+  }
+  #expect(reading.account.id == work.id && reading.limit.label == short.label)
+  let session = QuotaTarget(account: work.id, label: short.label)
+  #expect(work.overviewTargets(OverviewPins(session, second)) == [session, second])
+  #expect(personal.overviewTargets(OverviewPins(session, second)) == [first])
 }

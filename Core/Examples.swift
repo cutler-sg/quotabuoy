@@ -31,8 +31,6 @@ extension Snapshot {
               WindowLimit(
                 label: "Spark · Daily", used: 0, reset: now.addingTimeInterval(16200), scoped: true),
             ], plan: "Pro", notes: ["1 reset banked"]), fetched: now),
-        Account(
-          id: "b927", provider: "openrouter-direct", usage: Usage(balance: 11.48), fetched: now),
       ], checked: now)
   }
 }

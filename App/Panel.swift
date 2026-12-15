@@ -6,8 +6,10 @@ struct Panel: View {
   let now: Date
   @State var provider: String?
   @State private var expanded: Set<String> = []
+  @State var creditID: String?
   @State var timeline = false
   @State var target: QuotaTarget?
+  @State var historyDays = 0
   private var remaining: Bool { monitor.options.remaining }
   private var accounts: [Account] {
     monitor.snapshot.accounts.sorted { $0.displayOrder < $1.displayOrder }
@@ -15,7 +17,9 @@ struct Panel: View {
 
   var body: some View {
     Group {
-      if timeline {
+      if let creditID {
+        CreditDetail(monitor: monitor, id: creditID, now: now) { self.creditID = nil }
+      } else if timeline {
         ResetTimeline(monitor: monitor, now: now, close: { timeline = false }) { event in
           timeline = false
           provider = event.account.provider
@@ -30,7 +34,13 @@ struct Panel: View {
           select: {
             provider = $0
             target = $1
-          }, resets: { timeline = true })
+          }, resets: { timeline = true }, openCredit: { creditID = $0 },
+          inspect: { event, reading in
+            provider = reading.account.provider
+            target = reading.target
+            historyDays = 7
+            monitor.dismiss(event)
+          })
       }
     }.background(
       scheme == .dark
@@ -46,6 +56,7 @@ struct Panel: View {
         Button {
           provider = nil
           target = nil
+          historyDays = 0
         } label: {
           Label("All providers", systemImage: "chevron.left")
         }.buttonStyle(.plain).keyboardShortcut(.leftArrow, modifiers: .command)
@@ -109,18 +120,38 @@ struct Panel: View {
   }
 
   private var list: some View {
-    let rows = accounts.filter { provider == nil || $0.provider == provider }.sorted {
-      $0.id == target?.account && $1.id != target?.account
-    }
+    let rows = accounts.filter { provider == nil || $0.provider == provider }
+    let active = rows.first { $0.id == target?.account } ?? rows.first
     return VStack(spacing: 0) {
-      ForEach(rows) { account in
-        if account.id != rows.first?.id { Divider().padding(.horizontal, 16) }
+      if let provider,
+        let pins = monitor.options[pins: provider, connection: monitor.snapshot.connectionID]
+      {
+        ForEach([pins.primary, pins.secondary].compactMap { $0 }, id: \.self) { pinned in
+          if !monitor.snapshot.readings.contains(where: { $0.target == pinned }) {
+            HStack {
+              Text(WindowLimit.displayName(for: pinned.label) + " · Unavailable")
+                .foregroundStyle(.orange).font(.callout)
+              Spacer()
+              PinButton(provider: provider, target: pinned, monitor: monitor)
+            }.padding(.horizontal, 16)
+          }
+        }
+      }
+      if rows.count > 1, let active {
+        AccountComparison(monitor: monitor, accounts: rows, active: active.id, now: now) {
+          target = $0
+          historyDays = 0
+        }
+        Divider().padding(.horizontal, 16)
+      }
+      if let account = active {
         AccountView(
           account: account, now: now, remaining: remaining,
-          multiple: rows.filter { $0.provider == account.provider }.count > 1,
-          expanded: $expanded, demo: monitor.demo, options: monitor.options,
-          selectedLabel: account.id == target?.account ? target?.label : nil
-        )
+          multiple: rows.count > 1,
+          expanded: $expanded, monitor: monitor,
+          historyDays: account.id == target?.account ? historyDays : 0,
+          target: $target
+        ).id(account.id)
       }
     }
   }
@@ -133,9 +164,10 @@ private struct AccountView: View {
   let remaining: Bool
   let multiple: Bool
   @Binding var expanded: Set<String>
-  let demo: Bool
-  let options: DisplayOptions
-  @State var selectedLabel: String?
+  @ObservedObject var monitor: Monitor
+  var options: DisplayOptions { monitor.options }
+  let historyDays: Int
+  @Binding var target: QuotaTarget?
 
   var link: URL? {
     switch account.provider {
@@ -151,9 +183,11 @@ private struct AccountView: View {
       HStack(spacing: 7) {
         ProviderMark(provider: account.provider).frame(width: 20, height: 20)
         Text(account.title).font(.headline)
-        if multiple { Text("#" + account.id.prefix(4).uppercased()).font(.caption.monospaced()) }
+        if multiple || options[alias: account, connection: monitor.snapshot.connectionID] != nil {
+          Text(monitor.snapshot.nickname(account, options)).fontWeight(.medium).lineLimit(1)
+        }
         if let plan = account.usage?.plan {
-          Text(plan).font(.callout).foregroundStyle(.primary.opacity(0.72))
+          Text(plan).font(.callout).foregroundStyle(.primary.opacity(0.72)).lineLimit(1)
         }
         Spacer()
         if let balance = account.usage?.balance {
@@ -177,17 +211,25 @@ private struct AccountView: View {
           .orange)
       }
       if let usage = account.usage {
-        let chart = usage.chartWindow(selected: selectedLabel)
+        let chart = usage.chartWindow(selected: target?.account == account.id ? target?.label : nil)
         ForEach(Array(usage.windows.enumerated()), id: \.offset) { _, limit in
-          LimitRow(
-            limit: limit, tint: Account.dialColor(account.provider, dark: scheme == .dark),
-            now: now, remaining: remaining, selected: chart?.label == limit.label,
-            marker: account.fresh(now, options) ? limit.marker(at: now, options: options) : nil
-          ) { selectedLabel = limit.label }
+          HStack(spacing: 8) {
+            LimitRow(
+              limit: limit, tint: Account.dialColor(account.provider, dark: scheme == .dark),
+              now: now, remaining: remaining, selected: chart?.label == limit.label,
+              marker: account.fresh(now, options) ? limit.marker(at: now, options: options) : nil
+            ) { target = QuotaTarget(account: account.id, label: limit.label) }
+            PinButton(
+              provider: account.provider,
+              target: QuotaTarget(account: account.id, label: limit.label), monitor: monitor)
+          }
         }
         if let chart {
-          Burndown(account: account, limit: chart, demo: demo, now: now, options: options)
-            .id(chart.label).padding(.top, 5)
+          Burndown(
+            account: account, limit: chart, demo: monitor.demo, now: now, options: options,
+            days: historyDays
+          )
+          .id(chart.label).padding(.top, 5)
         }
         if let issue = usage.grantIssue {
           Label(issue, systemImage: "exclamationmark.circle").font(.callout)
@@ -287,7 +329,7 @@ private struct LimitRow: View {
     HStack(spacing: 8) {
       Text(limit.displayName).fixedSize(horizontal: false, vertical: true).frame(
         maxWidth: .infinity, alignment: .leading)
-      Meter(limit: limit, remaining: remaining, tint: tint, marker: marker).frame(width: 56)
+      Meter(limit: limit, remaining: remaining, tint: tint, marker: marker).frame(width: 46)
       Text(value).fontWeight(.semibold).foregroundStyle(
         limit.used >= 90 ? Color.red : Color.primary
       ).frame(minWidth: 48, alignment: .trailing)
@@ -308,6 +350,42 @@ private struct LimitRow: View {
       }
       Text(limit.reset == nil ? "—" : limit.countdown(now))
     }.font(.callout).foregroundStyle(Color.primary.opacity(0.8)).frame(
-      width: 78, alignment: .trailing)
+      width: 67, alignment: .trailing)
+  }
+}
+
+struct PinButton: View {
+  @Environment(\.colorScheme) private var scheme
+  let provider: String
+  let target: QuotaTarget
+  @ObservedObject var monitor: Monitor
+
+  var body: some View {
+    let connection = monitor.snapshot.connectionID
+    let pins = monitor.options[pins: provider, connection: connection]
+    let primary = pins?.primary == target
+    let secondary = pins?.secondary == target
+    let full = !primary && !secondary && pins?.secondary != nil
+    let hint =
+      primary
+      ? "Unpin from ring"
+      : secondary
+        ? "Unpin from overview"
+        : full
+          ? "Unpin a limit first" : pins == nil ? "Pin to ring and overview" : "Pin to overview"
+    Button {
+      monitor.options[pins: provider, connection: connection] = OverviewPins.toggling(
+        target, in: pins)
+    } label: {
+      Image(systemName: primary || secondary ? "pin.fill" : "pin")
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(
+          primary
+            ? Account.dialColor(provider, dark: scheme == .dark)
+            : secondary ? Color.primary : Color.secondary
+        )
+        .frame(width: 22, height: 26).contentShape(Rectangle())
+    }.buttonStyle(.plain).disabled(full).help(hint)
+      .accessibilityLabel(hint + " · " + WindowLimit.displayName(for: target.label))
   }
 }

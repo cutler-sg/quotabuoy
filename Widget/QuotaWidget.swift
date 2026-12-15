@@ -12,9 +12,10 @@ struct WindowChoice: AppEntity {
 
 struct WindowQuery: EntityQuery {
   func suggestedEntities() async throws -> [WindowChoice] {
-    Storage.read().readings.map {
+    let snapshot = Storage.read(), options = Storage.options
+    return snapshot.readings.map {
       WindowChoice(
-        id: $0.id, name: "\($0.account.title) \($0.account.shortID) · \($0.limit.displayName)")
+        id: $0.id, name: "\(snapshot.title($0.account, options)) · \($0.limit.displayName)")
     }.sorted { $0.name < $1.name }
   }
   func entities(for identifiers: [String]) async throws -> [WindowChoice] {
@@ -120,7 +121,7 @@ struct QuotaView: View {
         ProviderMark(provider: account.provider).frame(width: 15, height: 15)
         Text(account.title)
         if entry.snapshot.accounts.filter({ $0.provider == account.provider }).count > 1 {
-          Text(account.shortID).foregroundStyle(.secondary)
+          Text(entry.snapshot.nickname(account, options)).foregroundStyle(.secondary)
         }
       }.font(.caption.bold())
       HStack(alignment: .firstTextBaseline, spacing: 4) {

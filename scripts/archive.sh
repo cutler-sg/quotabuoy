@@ -2,9 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${DEVELOPMENT_TEAM:?Set DEVELOPMENT_TEAM to your Apple team ID}"
-out="$PWD/.build/distribution"
+out="${QUOTABUOY_OUTPUT:-$PWD/.build/distribution}"
 mkdir -p "$out"
-xcodegen generate --spec widgets.yml
+xcodegen generate --spec mac.yml
 xcodebuild -quiet -project QuotaBuoy.xcodeproj -scheme QuotaBuoy -configuration Release \
   -destination 'generic/platform=macOS' -archivePath "$out/QuotaBuoy.xcarchive" \
   -derivedDataPath "$out/DerivedData" DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \

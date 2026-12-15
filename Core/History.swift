@@ -14,10 +14,30 @@ struct Sample: Identifiable, Sendable {
   }
 }
 
+struct EarlyReset: Codable, Equatable, Sendable {
+  let target: QuotaTarget
+  let date: Date
+  let before: Double
+  let after: Double
+
+  var change: String {
+    [before, after].map { $0.formatted(.number.precision(.fractionLength(0...1))) + "%" }
+      .joined(separator: " → ")
+  }
+
+  static func detected(_ samples: [Sample], target: QuotaTarget, checked: Date) -> Self? {
+    guard let last = samples.last, last.date.timeIntervalSince1970 == checked.timeIntervalSince1970,
+      let previous = samples.dropLast().last, last.early(after: previous)
+    else { return nil }
+    return Self(target: target, date: checked, before: previous.used, after: last.used)
+  }
+}
+
 actor History {
   static let shared = History()
   private let location: URL
-  init(location: URL = URL.applicationSupportDirectory.appending(path: "QuotaBuoy/history.sqlite")) {
+  init(location: URL = URL.applicationSupportDirectory.appending(path: "QuotaBuoy/history.sqlite"))
+  {
     self.location = location
   }
   private func database<T>(_ action: (OpaquePointer) throws -> T) throws -> T {
@@ -142,9 +162,10 @@ extension WindowLimit {
 }
 
 extension History {
-  func measured(_ snapshot: Snapshot) throws -> Snapshot {
+  func measured(_ snapshot: Snapshot) throws -> (Snapshot, [EarlyReset]) {
     try record(snapshot)
     var copy = snapshot
+    var resets: [EarlyReset] = []
     for i in copy.accounts.indices {
       let account = copy.accounts[i]
       guard let date = account.fetched, date == copy.checked, account.issue == nil,
@@ -152,12 +173,15 @@ extension History {
       else { continue }
       for j in usage.windows.indices {
         let limit = usage.windows[j]
-        guard limit.cycle(at: date) != nil else { continue }
         let points = try samples(account.id, limit.label, since: date.addingTimeInterval(-172800))
+        let target = QuotaTarget(account: account.id, label: limit.label)
+        if let reset = EarlyReset.detected(points, target: target, checked: date) {
+          resets.append(reset)
+        }
         usage.windows[j].pace = limit.forecast(points, at: date)
       }
       copy.accounts[i].usage = usage
     }
-    return copy
+    return (copy, resets)
   }
 }

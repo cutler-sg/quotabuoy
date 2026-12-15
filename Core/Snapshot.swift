@@ -102,7 +102,8 @@ extension Usage {
 }
 
 extension WindowLimit {
-  var displayName: String {
+  var displayName: String { Self.displayName(for: label) }
+  static func displayName(for label: String) -> String {
     label.replacingOccurrences(of: "Five Hour Limit Remaining", with: "5 hours")
       .replacingOccurrences(of: "Weekly Limit Remaining", with: "Weekly")
       .replacingOccurrences(of: " Models · ", with: " · ", options: .caseInsensitive)
@@ -137,27 +138,48 @@ extension WindowLimit {
 struct ProviderDial: Identifiable, Sendable {
   let id: String
   let title: String
-  let peak: WindowLimit?
+  let primary: Reading?
+  let secondary: Reading?
+  let pins: OverviewPins?
+  var peak: WindowLimit? { primary?.limit }
   let stale: Bool
   let order: Int
 }
 
 extension Snapshot {
-  var providers: [ProviderDial] {
+  var providers: [ProviderDial] { providers(options: DisplayOptions()) }
+
+  func providers(options: DisplayOptions) -> [ProviderDial] {
     let grouped = Dictionary(grouping: accounts, by: \.provider)
     return grouped.values.compactMap { group -> ProviderDial? in
       guard let first = group.first else { return nil }
-      let windows = group.flatMap { $0.usage?.windows ?? [] }
+      let windows = group.flatMap { account in
+        (account.usage?.windows ?? []).map { Reading(account: account, limit: $0) }
+      }
+      let pins = options[pins: first.provider, connection: connectionID]
+      let primary: Reading?
+      if let pins {
+        primary = windows.first { $0.target == pins.primary }
+      } else {
+        primary = windows.max {
+          let lhs = $0.limit.weeklyPriority
+          let rhs = $1.limit.weeklyPriority
+          return lhs == rhs ? $0.limit.used < $1.limit.used : lhs < rhs
+        }
+      }
+      let secondary = pins?.secondary.flatMap { target in windows.first { $0.target == target } }
       return ProviderDial(
         id: first.provider, title: first.title,
-        peak: windows.max { $0.used < $1.used }, stale: group.contains { $0.issue != nil },
+        primary: primary, secondary: secondary, pins: pins,
+        stale: group.contains { $0.issue != nil } || (pins != nil && primary == nil)
+          || (pins?.secondary != nil && secondary == nil),
         order: first.displayOrder)
     }.sorted { ($0.order, $0.id) < ($1.order, $1.id) }
   }
 
-  func menuDials(hidden: String) -> [ProviderDial] {
+  func menuDials(hidden: String, options: DisplayOptions = DisplayOptions()) -> [ProviderDial] {
     let excluded = Set(hidden.split(separator: ",").map(String.init))
-    return providers.filter { !excluded.contains($0.id) }
+    return providers(options: options).filter { !excluded.contains($0.id) }
   }
 }
 
@@ -180,6 +202,7 @@ extension ProviderDial {
       return usage.balance == nil ? usage.plan ?? "View details" : "Credit balance"
     }
     let name = peak.displayName
+    if pins != nil { return name }
     if let secondary = usage.windows.first(where: { $0.scoped && $0 != peak }) {
       let scope = secondary.displayName.replacingOccurrences(
         of: name + " · ", with: "", options: .anchored)
@@ -193,13 +216,20 @@ extension ProviderDial {
   }
 }
 
+extension WindowLimit {
+  var weeklyPriority: Int {
+    let name = displayName.lowercased()
+    guard name.contains("week") || duration == 604800 else { return 0 }
+    if scoped { return 1 }
+    return name == "weekly" || name == "week" || name == "7d" ? 3 : 2
+  }
+}
+
 extension Usage {
   func chartWindow(selected label: String?) -> WindowLimit? {
     if let label, let selected = windows.first(where: { $0.label == label }) { return selected }
-    let weekly = windows.filter { $0.displayName.lowercased().contains("week") }
-    return weekly.first { !$0.scoped && $0.displayName.lowercased() == "weekly" }
-      ?? weekly.first { !$0.scoped }
-      ?? weekly.first
+    let weekly = windows.filter { $0.weeklyPriority > 0 }
+    return weekly.max { $0.weeklyPriority < $1.weeklyPriority }
       ?? windows.first { !$0.scoped }
       ?? windows.first
   }

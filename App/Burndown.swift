@@ -7,7 +7,7 @@ struct Burndown: View {
   let demo: Bool
   let now: Date
   let options: DisplayOptions
-  @State private var days = 0
+  @State var days = 0
   @Environment(\.colorScheme) private var scheme
   @State private var history: [Sample] = []
   @State private var loadFailed = false

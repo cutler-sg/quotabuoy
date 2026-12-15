@@ -1,0 +1,22 @@
+include:
+  - widgets.yml
+settings:
+  configs:
+    Debug:
+      MIRROR_ENVIRONMENT: Development
+    Release:
+      MIRROR_ENVIRONMENT: Production
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) SHARED_QUOTAS PRODUCTION_MIRROR
+targets:
+  QuotaBuoy:
+    sources:
+      - Cloud
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) ICLOUD_MIRROR
+    entitlements:
+      path: Cloud/Mac.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.sg.cutler.QuotaBuoy]
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.icloud-container-environment: $(MIRROR_ENVIRONMENT)
