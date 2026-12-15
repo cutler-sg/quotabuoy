@@ -43,7 +43,7 @@
         "operatingSystem": "macOS 14 or later",
         "softwareRequirements": "CLIProxyAPI for live monitoring",
         "url": "https://cutler-sg.github.io/quotabuoy/",
-        "screenshot": "https://cutler-sg.github.io/quotabuoy/menubar-widgets.png",
+        "screenshot": "https://cutler-sg.github.io/quotabuoy/preview/compact.png",
         "license": "https://github.com/cutler-sg/quotabuoy/blob/stable/LICENSE",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
       }
@@ -92,7 +92,7 @@
       }
       header {
         background:
-          linear-gradient(180deg, #0a1e4699, #0b19444d 53%, transparent 74%),
+          linear-gradient(180deg, #0a1e4699, #0b19447d 53%, transparent 74%),
           url(harbor.svg) center bottom/100% 100% no-repeat,
           #10224d;
         background-size:
@@ -277,7 +277,7 @@
       }
       .companion {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: center;
         gap: 32px;
       }
@@ -374,6 +374,73 @@
           width: 90%;
         }
       }
+      .preview-link {
+        display: inline-block;
+        margin-bottom: 18px;
+        color: var(--foam);
+        font-size: 13px;
+        letter-spacing: .06em;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .hero { align-items: center; }
+      .hero .shot { max-width: 382px; }
+      .tour > *, .devices > * { min-width: 0; }
+      .devices {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+      }
+      .device {
+        padding: clamp(18px, 3vw, 32px);
+        border-radius: 24px;
+        background: linear-gradient(150deg, #193b64, #0c294b);
+        text-align: center;
+      }
+      .device h3 { margin: 0; font-size: 24px; letter-spacing: -.03em; }
+      .device .switches {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-content: center;
+        gap: 6px;
+        margin: 14px auto 22px;
+        max-width: 360px;
+        min-height: 74px;
+      }
+      .switches button {
+        cursor: pointer;
+        color: inherit;
+        border: 1px solid var(--rule);
+        background: #071b3666;
+        border-radius: 24px;
+        padding: 9px 13px;
+        font: 600 14px/1.2 -apple-system, system-ui, sans-serif;
+      }
+      .switches button:hover { border-color: var(--foam); }
+      .switches button[aria-pressed=true] { background: var(--foam); color: var(--sea); }
+      .device figure {
+        display: grid;
+        place-items: center;
+        margin: 0;
+        min-height: 516px;
+      }
+      .device img {
+        display: block;
+        width: min(100%, 236px);
+        height: auto;
+        border-radius: 13% / 6%;
+        box-shadow: 0 0 0 4px #060c18, 0 0 0 6px #9bb3ca70, 0 18px 40px #02102275;
+      }
+      .watch img { width: min(94%, 268px); border-radius: 23% / 19%; }
+      .device .caption { margin: 28px auto 0; max-width: 360px; }
+      .companion { padding-bottom: 64px; }
+      @media (max-width: 760px) {
+        .companion, .devices { grid-template-columns: 1fr; }
+        .device figure, .device .switches { min-height: 0; }
+        .watch figure { min-height: 310px; }
+      }
     </style>
   </head>
   <body>
@@ -387,22 +454,23 @@
       </nav>
       <div class="hero wrap">
         <div>
+          <a class="preview-link" href="#companion">PREVIEW 1.1 · MAC, iPHONE &amp; WATCH ↓</a>
           <h1>Know how much<br />AI you have left.</h1>
           <p>
             Track Claude Code, Codex, Gemini and Grok limits from your Mac menu
             bar. Connect CLIProxyAPI to see when each account resets.
           </p>
           <div class="buttons">
-            <a href="https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip" class="primary">Free Mac download</a
+            <a href="https://github.com/cutler-sg/quotabuoy/releases/download/v1.0.0/QuotaBuoy-1.0.0-macOS.zip" class="primary">Free Mac download · 1.0.0</a
             ><a href="#tour" class="secondary">Explore the app ↓</a>
           </div>
         </div>
         <img
           class="shot"
-          src="overview.png"
+          src="preview/compact.png"
           width="764"
           style="height: auto"
-          alt="QuotaBuoy menu bar dials and account limits with Claude at 64% used"
+          alt="QuotaBuoy 1.1 preview with two Claude and two Codex accounts collapsed to one ring per provider"
         />
       </div>
     </header>
@@ -410,12 +478,12 @@
       <section class="tour" id="tour">
         <div>
           <h2>Will it last until Friday?</h2>
-          <p>Explore the app with sample readings.</p>
+          <p>Explore the Mac 1.1 preview with sample readings.</p>
           <div class="choice">
             <button
               aria-pressed="true"
-              data-image="history.png"
-              data-alt="Claude weekly pace and dashed exhaustion estimate"
+              data-image="preview/detail.png"
+              data-alt="Work and Personal Claude accounts with weekly and five-hour limits and a forecast for Work"
             >
               Compare your pace
             </button>
@@ -425,9 +493,19 @@
             </p>
           </div>
           <div class="choice">
+            <button aria-pressed="false" data-image="preview/grouped.png"
+              data-alt="Expanded Claude and Codex accounts with separate percentages and refill times">Compare multiple accounts</button>
+            <p>Expand a provider to see each account. Pin the limit that drives its menu bar ring. A second pin stays in the overview.</p>
+          </div>
+          <div class="choice">
+            <button aria-pressed="false" data-image="preview/settings-accounts.png"
+              data-alt="Account settings with Work, Personal and Studio nicknames">Name your accounts</button>
+            <p>Give each account a nickname and choose which providers open expanded. The same names appear on your paired devices when sharing is on.</p>
+          </div>
+          <div class="choice">
             <button
               aria-pressed="false"
-              data-image="resets.png"
+              data-image="preview/resets.png"
               data-alt="Manual reset expiries alongside scheduled refills"
             >
               Catch an expiring reset
@@ -453,8 +531,8 @@
           <div class="choice">
             <button
               aria-pressed="false"
-              data-image="settings-widgets.png"
-              data-alt="Small and medium desktop widgets beside dial settings"
+              data-image="preview/settings-general.png"
+              data-alt="Menu bar settings with the selected account and limit for each ring"
             >
               Choose your dials
             </button>
@@ -467,8 +545,8 @@
         <div class="stage" aria-live="polite">
           <img
             id="screen"
-            src="history.png"
-            alt="Claude weekly pace and dashed exhaustion estimate"
+            src="preview/detail.png"
+            alt="Work and Personal Claude accounts with weekly and five-hour limits and a forecast for Work"
           />
         </div>
       </section>
@@ -506,7 +584,33 @@
         <div class="price">
           <strong>US$4.99</strong>
           One purchase for iPhone and Apple Watch. No subscription.
-          <small>Local App Store prices vary.</small>
+          <small>Local App Store prices vary. Screenshots use sample data.</small>
+        </div>
+        <div class="devices">
+          <div class="device phone">
+            <h3>iPhone</h3>
+            <div class="switches" role="group" aria-label="iPhone screenshots">
+              <button aria-pressed="true" data-image="preview/iphone-01-overview.webp" data-alt="See what’s left across four providers and check pinned limits.">Remaining</button>
+              <button aria-pressed="false" data-image="preview/iphone-05-used.webp" data-alt="Switch to usage percentages in light mode.">Used</button>
+              <button aria-pressed="false" data-image="preview/iphone-03-detail.webp" data-alt="Inspect the five-hour Gemini limit and its next refill.">Limit detail</button>
+              <button aria-pressed="false" data-image="preview/iphone-04-all.webp" data-alt="Compare quota windows grouped by provider.">All limits</button>
+              <button aria-pressed="false" data-image="preview/iphone-02-widgets.webp" data-alt="Preview Home Screen widgets and Lock Screen complications in dark mode.">Widgets · Dark</button>
+              <button aria-pressed="false" data-image="preview/iphone-06-widgets.webp" data-alt="Preview quota rings and reset reminders in light mode.">Widgets · Light</button>
+            </div>
+            <figure><img loading="lazy" src="preview/iphone-01-overview.webp" alt="See what’s left across four providers and check pinned limits." /></figure>
+            <p class="caption" aria-live="polite">See what’s left across four providers and check pinned limits.</p>
+          </div>
+          <div class="device watch">
+            <h3>Apple Watch</h3>
+            <div class="switches" role="group" aria-label="Apple Watch screenshots">
+              <button aria-pressed="true" data-image="preview/watch-4.png" data-alt="See four pinned limits with large percentage readouts.">4 dials</button>
+              <button aria-pressed="false" data-image="preview/watch-5.png" data-alt="Add a five-hour limit alongside four weekly readings.">5 dials</button>
+              <button aria-pressed="false" data-image="preview/watch-6.png" data-alt="Keep six limits in view, including a separate Fable quota.">6 dials</button>
+              <button aria-pressed="false" data-image="preview/watch-widgets.png" data-alt="In-app previews of the watch face complication and Smart Stack widget.">Widgets</button>
+            </div>
+            <figure><img loading="lazy" src="preview/watch-4.png" alt="See four pinned limits with large percentage readouts." /></figure>
+            <p class="caption" aria-live="polite">See four pinned limits with large percentage readouts.</p>
+          </div>
         </div>
       </section>
     </main>
@@ -520,15 +624,22 @@
       </div>
     </footer>
     <script>
-      const choices = document.querySelectorAll(".choice button");
-      const screenImage = document.getElementById("screen");
-      for (const choice of choices)
-        choice.addEventListener("click", () => {
-          for (const other of choices)
-            other.setAttribute("aria-pressed", String(other === choice));
-          screenImage.src = choice.dataset.image;
-          screenImage.alt = choice.dataset.alt;
-        });
+      for (const area of document.querySelectorAll(".tour, .device")) {
+        const choices = area.querySelectorAll("button[data-image]");
+        const screenImage = area.querySelector("img");
+        const caption = area.querySelector(".caption");
+        for (const choice of choices)
+          choice.addEventListener("click", () => {
+            for (const other of choices)
+              other.setAttribute("aria-pressed", String(other === choice));
+            screenImage.src = choice.dataset.image;
+            screenImage.alt = choice.dataset.alt;
+            if (caption) caption.textContent = choice.dataset.alt;
+            if (!caption && matchMedia("(max-width: 850px)").matches) {
+              screenImage.scrollIntoView({ block: "nearest" });
+            }
+          });
+      }
     </script>
   </body>
 </html>
