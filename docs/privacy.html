@@ -12,19 +12,23 @@
 <header><img width="48" height="48" src="icon.png" alt=""><a href="./">QuotaBuoy</a><a href="#support">Support</a></header>
 <main>
 <h1>Privacy policy</h1>
-<small>Updated 15 December 2026</small>
+<small>Updated 17 December 2026</small>
 <p>QuotaBuoy is developed by Michael Cutler. It has no developer-operated account service, advertising, tracking or third-party analytics. Your quota readings are not sent to the developer.</p>
 <h2>On your Mac</h2>
 <p>QuotaBuoy connects to the CLIProxyAPI endpoint you select. Your proxy relays requests to the providers you use, including OpenRouter when enabled. Optional ElevenLabs monitoring uses a separate direct connection to ElevenLabs. These services process requests subject to their own policies. The app keeps keys in macOS Keychain and connection settings locally.</p>
 <p>The Mac stores normalized quota and balance history locally for up to 90 days of measurements. Local widgets read a cached snapshot. Your credentials, proxy address, history, account email, billing information and credit balances are excluded from iPhone sync.</p>
 <h2>Private iCloud sharing</h2>
 <p>Sharing is off by default. Live readings require the free, open-source QuotaBuoy Mac app running with CLIProxyAPI. The iPhone app does not fetch quotas directly. When enabled, the Mac writes the latest snapshot to your private iCloud database. This includes provider names, optional nicknames you enter, opaque account and window identifiers, limit labels, percentages, sample and reset times, manual reset counts, pins and display preferences. Apple provides iCloud storage and background notifications. QuotaBuoy does not operate a copy of this database.</p>
-<p>The iPhone reads this snapshot using your Apple Account. The app and widgets share a local cache. Quota readings stop displaying after 24 hours. The iPhone never requests your proxy password or provider keys. On a paired Apple Watch with QuotaBuoy installed, the iPhone forwards a summary of pinned limits through Apple WatchConnectivity. The watch app and complications share a local copy. Sample mode uses fictional readings inside the iPhone and Watch apps.</p>
+<p>The iPhone reads this snapshot using your Apple Account. The app and widgets share a local cache. Quota readings stop displaying after 24 hours. The iPhone never requests your proxy password or provider keys. On a paired Apple Watch with QuotaBuoy installed, the iPhone forwards a summary of pinned limits through Apple WatchConnectivity. The watch app and complications share a local copy.</p>
+<h2>Sample data</h2>
+<p>QuotaBuoy generates fictional readings locally on iPhone and Apple Watch. When there are no live readings, you can separately enable samples in iPhone widgets and Apple Watch complications. These examples expire after 24 hours or when you exit sample mode on that device. They never sync through iCloud or replace live readings.</p>
 <h2>Your controls</h2>
 <ul><li>To pause uploads, turn off sharing in QuotaBuoy on Mac under Settings → iCloud. Pausing leaves the last snapshot in iCloud.</li>
 <li>Choose Remove shared data on the publishing Mac to clear the iCloud snapshot. A device that is offline may display cached readings until it reconnects or the readings expire.</li>
 <li>On iPhone, tap the cloud and select Clear local data to clear this phone’s cache and pause reading. Reconnect when ready.</li></ul>
 <h2 id="support">Support</h2>
+<p>For help, privacy questions or security reports, email <a href="mailto:support@cutler.sg">support@cutler.sg</a>. When you email us, we receive your email address and any details you choose to share so we can respond to your request.</p>
+<p>Please leave out passwords, API keys, private server addresses and account details. Redact sensitive information in screenshots before sending them.</p>
 <p>For live iPhone readings, use QuotaBuoy 1.1 or later on your Mac. Use the same Apple Account on both devices, keep the Mac app running and enable sharing. Tap Check iCloud on iPhone. Development and TestFlight builds use separate iCloud environments.</p>
-<p>For help or privacy questions, <a href="https://github.com/cutler-sg/quotabuoy/issues/new/choose">open a support issue</a>. Issues are public. Do not include credentials, private endpoints, unredacted screenshots or account details.</p>
+<p>For public bug reports and feature requests, <a href="https://github.com/cutler-sg/quotabuoy/issues/new/choose">open a GitHub issue</a>. Anyone can read these reports.</p>
 </main></body></html>
