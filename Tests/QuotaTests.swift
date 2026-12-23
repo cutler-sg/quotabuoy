@@ -163,7 +163,7 @@ struct Fake: Source {
         #"{"limits":[{"kind":"weekly_all","percent":3}],"seven_day":{"utilization":3},"seven_day_sonnet":{"utilization":17},"extra_usage":{"is_enabled":true,"currency":"SGD","used_credits":0,"monthly_limit":3000}}"#
       )))
   #expect(claude.windows.map(\.used) == [3, 17])
-  #expect(claude.notes.first?.contains("30") == true)
+  #expect(claude.extraSpend == nil)
   #expect(
     Decode.devin(["userStatus": ["planStatus": ["weeklyQuotaRemainingPercent": 80]]]).windows.first?
       .used == 20)
@@ -618,4 +618,46 @@ struct Fake: Source {
   let session = QuotaTarget(account: work.id, label: short.label)
   #expect(work.overviewTargets(OverviewPins(session, second)) == [session, second])
   #expect(personal.overviewTargets(OverviewPins(session, second)) == [first])
+}
+
+@Test func disabledClaudeSpendSurvivesUntilRefill() throws {
+  var usage = Decode.claude([
+    "seven_day": ["utilization": 100, "resets_at": "2023-11-14T22:14:20Z"],
+    "extra_usage": [
+      "is_enabled": false, "disabled_reason": "out_of_credits",
+      "used_credits": 1233, "monthly_limit": 3000, "currency": "SGD", "utilization": 41.1,
+    ],
+  ])
+  let spend = try #require(usage.overviewSpend(at: now))
+  #expect(spend.status == "Out of credits")
+  #expect(spend.currency == "SGD" && spend.cents == 1233)
+  #expect(abs(try #require(spend.percent) - 41.1) < 0.001)
+  #expect(usage.windows.count == 1)
+  #expect(usage.overviewSpend(at: now + 60) == nil)
+  usage.windows[0] = WindowLimit(label: "Weekly", used: 1)
+  #expect(usage.overviewSpend(at: now) == nil)
+  #expect(usage.extraSpend == spend)
+}
+
+@Test func xaiExtraSpendIsIndependentOfPrepaidBalance() {
+  var usage = Decode.xai([
+    "config": ["creditUsagePercent": 100, "prepaidBalance": 4671, "onDemandCap": 0]
+  ])
+  #expect(usage.extraSpend == nil)
+  usage.merge(Decode.xai(["config": ["on_demand_used": ["val": "329"], "on_demand_cap": 1000]]))
+  #expect(usage.overviewSpend(at: now)?.cents == 329)
+  #expect(usage.extraSpend?.cap == 1000)
+  #expect(usage.windows.count == 1)
+  let uncapped = Decode.xai(["config": ["onDemandUsed": 49]])
+  #expect(uncapped.extraSpend?.cents == 49 && uncapped.extraSpend?.percent == nil)
+  let zero = Decode.xai(["config": ["used": 1300, "monthlyLimit": 1000, "onDemandUsed": 0]])
+  #expect(zero.extraSpend == nil)
+}
+
+@Test func inferredSpendRequiresAPositiveCapAndLimit() {
+  let disabled = Decode.xai(["config": ["monthlyLimit": 1000, "used": 1300, "onDemandCap": 0]])
+  #expect(disabled.extraSpend == nil)
+  let enabled = Decode.xai(["config": ["monthlyLimit": 1000, "used": 1300, "onDemandCap": 600]])
+  #expect(enabled.extraSpend?.status == "Estimated from monthly usage")
+  #expect(enabled.extraSpend?.percent == 50)
 }

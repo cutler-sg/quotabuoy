@@ -11,7 +11,10 @@ extension Decode {
   }
 
   static func grouped(_ body: Object) -> Usage {
-    var usage = Usage(plan: (body["subscription"] as? Object)?["plan"] as? String)
+    let subscription = body["subscription"] as? Object
+    var usage = Usage(
+      plan: (subscription?["plan"] ?? subscription?["tierName"] ?? subscription?["tierId"])
+        as? String)
     for (i, group) in (body["groups"] as? [Object] ?? []).enumerated() {
       let title = (group["displayName"] ?? group["display_name"]) as? String ?? "Group \(i+1)"
       for (j, b) in (group["buckets"] as? [Object] ?? []).enumerated() {
@@ -61,18 +64,19 @@ extension Decode {
       usage.windows.append(
         WindowLimit(label: "Monthly", used: min(100, spent / limit * 100), reset: end))
     }
-    if let cap = cents("onDemandCap", "on_demand_cap") {
-      if cap > 0,
-        let used = cents("onDemandUsed", "on_demand_used")
-          ?? spent.flatMap({ s in limit.map { max(0, s - $0) } })
-      {
-        usage.windows.append(
-          WindowLimit(label: "Pay as you go", used: used / cap * 100, reset: end))
-      } else {
-        usage.notes.append(
-          cap == 0 ? "Pay as you go disabled" : "Pay as you go cap " + dollars(cap / 100))
-      }
+    let cap = cents("onDemandCap", "on_demand_cap")
+    let explicit = cents("onDemandUsed", "on_demand_used")
+    let excess: Double?
+    if let spent, let limit, limit > 0, let cap, cap > 0 {
+      excess = spent - limit
+    } else {
+      excess = nil
     }
+    usage.extraSpend = ExtraSpend(
+      explicit ?? excess, cap: cap, currency: "USD",
+      status: explicit == nil
+        ? "Estimated from monthly usage" : cap == 0 ? "Pay as you go disabled" : nil)
+    if cap == 0 && usage.extraSpend == nil { usage.notes.append("Pay as you go disabled") }
     if let prepaid = cents("prepaidBalance", "prepaid_balance") {
       usage.notes.append(dollars(prepaid / 100) + " prepaid")
     }

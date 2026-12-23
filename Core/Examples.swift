@@ -63,7 +63,7 @@ extension Snapshot {
             windows: [
               WindowLimit(label: "Weekly", used: 4, reset: weekly),
               WindowLimit(label: "Weekly · Fable", used: 2, reset: weekly, scoped: true),
-            ], plan: "Max 20×", notes: ["Extra spend SGD 0.00 of SGD 30.00"], grants: grants),
+            ], plan: "Max 20×", grants: grants),
           fetched: now),
         Account(
           id: "c", provider: "codex",

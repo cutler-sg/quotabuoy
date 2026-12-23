@@ -17,10 +17,10 @@ struct Overview: View {
   }
   private var snapshot: Snapshot { monitor.snapshot }
   private var dark: Bool { scheme == .dark }
-  private var noticeTint: Color { dark ? .orange : Color(red: 0.62, green: 0.26, blue: 0.02) }
   private var options: DisplayOptions { monitor.options }
 
   @AppStorage("hiddenProviders") private var hidden = ""
+  @AppStorage("showExtraSpend") private var showExtraSpend = true
   @State private var messageID: String?
 
   private func summary(_ message: Highlight?) -> (String, String) {
@@ -109,7 +109,7 @@ struct Overview: View {
           }
           VStack(alignment: .leading, spacing: 3) {
             Text(copy.0).font(.system(size: 13, weight: .semibold))
-              .foregroundStyle(warning ? noticeTint : Color.primary)
+              .foregroundStyle(warning ? Color.warning : Color.primary)
             Text(copy.1).font(.system(size: 11)).foregroundStyle(.primary.opacity(0.8))
           }.lineLimit(2).fixedSize(horizontal: false, vertical: true)
           Spacer(minLength: 0)
@@ -152,6 +152,24 @@ struct Overview: View {
       .onChange(of: messages.first?.id) { _, _ in messageID = nil }
   }
 
+  private var setup: some View {
+    VStack(spacing: 10) {
+      Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+        .accessibilityHidden(true)
+      Text("See every AI quota in one place").font(.system(size: 15, weight: .semibold))
+      Text(
+        "Connect your CLIProxyAPI server with its URL and management key. QuotaBuoy finds your accounts and keeps the key in Keychain."
+      ).font(.system(size: 12)).foregroundStyle(.primary.opacity(0.75))
+        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+      Button("Connect CLIProxyAPI") { settings(.connection) }.buttonStyle(.borderedProminent)
+        .controlSize(.large).font(.body).padding(.top, 4)
+      Link(
+        "What is CLIProxyAPI?",
+        destination: URL(string: "https://github.com/router-for-me/CLIProxyAPI")!
+      ).foregroundStyle(Color.accentColor)
+    }.padding(.horizontal, 36).padding(.top, 14).padding(.bottom, 24)
+  }
+
   var body: some View {
     let providers = snapshot.providers(options: options)
     let height = max(168, min(560, (NSScreen.main?.visibleFrame.height ?? 800) - 205))
@@ -160,18 +178,16 @@ struct Overview: View {
         Text("QuotaBuoy").font(.system(size: 14, weight: .semibold))
         if monitor.demo { Text("Demo").foregroundStyle(.secondary) }
         Spacer()
-        Picker("Quota display", selection: $remaining) {
-          Text("Used").tag(false)
-          Text("Remaining").tag(true)
-        }.pickerStyle(.segmented).labelsHidden().frame(width: 141).controlSize(.small)
+        if !monitor.needsSetup {
+          QuotaModePicker(remaining: $remaining)
+        }
       }.padding(.horizontal, 17).frame(height: 42)
       if let issue = snapshot.issue {
-        Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(noticeTint).padding(7)
+        Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.warning).padding(7)
       }
       if providers.isEmpty {
-        if monitor.connection == nil && !monitor.demo {
-          Button("Connect CLIProxyAPI") { settings(.connection) }.buttonStyle(.borderedProminent)
-            .font(.body).padding(24)
+        if monitor.needsSetup {
+          setup
         } else {
           Text(monitor.busy ? "Checking accounts…" : "No enabled accounts").font(.body).padding(24)
         }
@@ -181,24 +197,33 @@ struct Overview: View {
       let rows = VStack(spacing: 0) {
         ForEach(providers) { dial in
           let group = snapshot.accounts.filter { $0.provider == dial.id }
-          if group.count > 1 {
-            AccountGroup(monitor: monitor, dial: dial, accounts: group, now: now) {
-              select(dial.id, $0)
+          VStack(spacing: 0) {
+            if group.count > 1 {
+              AccountGroup(monitor: monitor, dial: dial, accounts: group, now: now) {
+                select(dial.id, $0)
+              }
+            } else if let pins = dial.pins, pins.secondary != nil || dial.primary == nil {
+              PinnedProvider(
+                dial: dial, pins: pins, now: now,
+                options: options
+              ) { select(dial.id, $0) }
+            } else if let account = dial.primary?.account ?? group.first {
+              ProviderRow(
+                dial: dial, account: account, now: now, remaining: remaining,
+                options: options,
+                subtitle: dial.subtitle(accounts: snapshot.accounts, now: now, remaining: remaining)
+              ) {
+                select(dial.id, dial.pins?.primary ?? QuotaTarget(account: account.id, label: ""))
+              }
             }
-          } else if let pins = dial.pins, pins.secondary != nil || dial.primary == nil {
-            PinnedProvider(
-              dial: dial, pins: pins, now: now,
-              options: options
-            ) { select(dial.id, $0) }
-          } else if let account = dial.primary?.account ?? group.first {
-            ProviderRow(
-              dial: dial, account: account, now: now, remaining: remaining,
-              options: options,
-              subtitle: dial.subtitle(accounts: snapshot.accounts, now: now, remaining: remaining)
-            ) {
-              select(dial.id, dial.pins?.primary ?? QuotaTarget(account: account.id, label: ""))
+            if showExtraSpend && group.count == 1, let account = group.first {
+              ExtraSpendRow(
+                account: account, now: now, options: options,
+                pinned: dial.pins != nil && (dial.pins?.secondary != nil || dial.primary == nil)
+              )
+              .padding(.horizontal, 17)
             }
-          }
+          }.overlay(alignment: .bottom) { Divider().padding(.horizontal, 17) }
         }
         CreditSection(monitor: monitor, now: now, open: openCredit)
       }
@@ -208,13 +233,15 @@ struct Overview: View {
       }.frame(maxHeight: height)
       Divider()
       HStack(spacing: 6) {
-        Button(action: resets) {
-          Label(
-            snapshot.accounts.count > providers.count
-              ? "\(providers.count) providers · \(snapshot.accounts.count) accounts"
-              : "\(providers.count) providers · \(snapshot.windows.count) windows",
-            systemImage: "calendar")
-        }.help("All refills and manual reset expiries")
+        if !providers.isEmpty {
+          Button(action: resets) {
+            Label(
+              snapshot.accounts.count > providers.count
+                ? "\(providers.count) providers · \(snapshot.accounts.count) accounts"
+                : "\(providers.count) providers · \(snapshot.windows.count) windows",
+              systemImage: "calendar")
+          }.help("All refills and manual reset expiries")
+        }
         Spacer(minLength: 0)
         Text(
           monitor.busy
@@ -233,12 +260,6 @@ struct Overview: View {
         .help("Open CLIProxyAPI quotas in the default browser").accessibilityLabel(
           "Open CLIProxyAPI quotas in browser"
         ).disabled(monitor.demo || monitor.connection == nil)
-        Button {
-          settings(.general)
-        } label: {
-          Image(systemName: "gearshape").frame(width: 22, height: 24)
-        }
-        .keyboardShortcut(",").accessibilityLabel("Settings").help("Settings (⌘,)")
         Button(action: monitor.refresh) {
           Image(systemName: "arrow.clockwise").frame(width: 22, height: 24)
         }
@@ -246,17 +267,35 @@ struct Overview: View {
         .disabled(
           monitor.busy || (snapshot.retry ?? .distantPast) > now
             || (!monitor.demo && monitor.connection == nil && !monitor.creditSettings.eleven))
+        Menu {
+          commands
+        } label: {
+          Image(systemName: "gearshape").frame(width: 22, height: 24)
+        }.menuStyle(.button).menuIndicator(.hidden).fixedSize()
+          .accessibilityLabel("Settings and Quit").help("Settings (⌘,) and Quit (⌘Q)")
       }.padding(.leading, 17).padding(.trailing, 12).frame(height: 39)
     }.buttonStyle(.plain).font(.system(size: 11, weight: .regular)).foregroundStyle(
       dark ? Color.white : Color.black
     ).frame(width: 382)
       .fixedSize(horizontal: true, vertical: true)
-      .contextMenu {
-        Button("Settings…") { settings(.general) }
-        Button("Connection settings…") { settings(.connection) }.keyboardShortcut("k")
-        Divider()
-        Button("Quit QuotaBuoy") { NSApp.terminate(nil) }.keyboardShortcut("q")
-      }
+      .background { shortcuts }
+      .contextMenu { commands }
+  }
+
+  @ViewBuilder private var commands: some View {
+    Button("Settings…") { settings(.general) }
+    Button("Connection settings…") { settings(.connection) }
+    Divider()
+    Button("Quit QuotaBuoy") { NSApp.terminate(nil) }
+  }
+
+  // Shortcuts inside a closed menu are not reliably dispatched from the menu bar panel.
+  private var shortcuts: some View {
+    Group {
+      Button("Settings") { settings(.general) }.keyboardShortcut(",")
+      Button("Connection settings") { settings(.connection) }.keyboardShortcut("k")
+      Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
+    }.opacity(0).allowsHitTesting(false).accessibilityHidden(true)
   }
 }
 
@@ -288,11 +327,11 @@ private struct ProviderRow: View {
             if dial.pins != nil {
               Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary)
             }
-            if dial.stale { Image(systemName: "exclamationmark.circle").foregroundStyle(.orange) }
+            if dial.stale { Image(systemName: "exclamationmark.circle").foregroundStyle(.warning) }
           }
           if !account.fresh(now, options), let date = account.fetched {
             Text("Cached " + date.formatted(.relative(presentation: .numeric))).foregroundStyle(
-              .orange)
+              .warning)
           } else {
             Text(subtitle).truncationMode(.middle).foregroundStyle(.primary.opacity(0.75))
           }
@@ -306,7 +345,7 @@ private struct ProviderRow: View {
           VStack(alignment: .trailing, spacing: 2) {
             Text(remaining ? peak.remainingPercent : peak.percent)
               .font(.system(size: 15, weight: .semibold)).foregroundStyle(
-                peak.used >= 90 ? Color.red : (scheme == .dark ? .white : .black))
+                peak.used >= 90 ? Color.critical : (scheme == .dark ? .white : .black))
             Text(peak.reset == nil ? "—" : peak.countdown(now)).foregroundStyle(
               .primary.opacity(0.75))
           }.frame(width: 54, alignment: .trailing)
@@ -319,9 +358,11 @@ private struct ProviderRow: View {
             .horizontal, -9
           ).padding(.vertical, 3))
     }.onHover { hover = $0 }.help(timeHint).accessibilityHint(Text(timeHint))
-      .overlay(alignment: .bottom) {
-        Rectangle().fill(Color.primary.opacity(0.13)).frame(height: 1)
-      }.padding(.horizontal, 17)
+      .accessibilityLabel(
+        [dial.title, subtitle, dial.peak?.spoken(now, remaining: remaining)].compactMap { $0 }
+          .joined(separator: ", ")
+          + (account.fresh(now, options) ? "" : ", cached"))
+      .padding(.horizontal, 17)
   }
 }
 
@@ -342,16 +383,14 @@ private struct PinnedProvider: View {
         HStack(spacing: 8) {
           ProviderMark(provider: dial.id).frame(width: 18, height: 18)
           Text(dial.title).font(.system(size: 13, weight: .bold))
-          if dial.stale { Image(systemName: "exclamationmark.circle").foregroundStyle(.orange) }
+          if dial.stale { Image(systemName: "exclamationmark.circle").foregroundStyle(.warning) }
           Spacer()
         }.contentShape(Rectangle())
       }.help("Open provider and edit pins")
       line(pins.primary, dial.primary, ring: true)
       if let second = pins.secondary { line(second, dial.secondary, ring: false) }
     }.frame(height: pins.secondary == nil ? 56 : 86)
-      .overlay(alignment: .bottom) {
-        Rectangle().fill(Color.primary.opacity(0.13)).frame(height: 1)
-      }.padding(.horizontal, 17)
+      .padding(.horizontal, 17)
   }
 
   private func line(_ target: QuotaTarget, _ reading: Reading?, ring: Bool) -> some View {
@@ -375,19 +414,65 @@ private struct PinnedProvider: View {
           ).frame(width: 70)
           Text(options.remaining ? limit.remainingPercent : limit.percent)
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(limit.used >= 90 ? Color.red : Color.primary)
+            .foregroundStyle(limit.used >= 90 ? Color.critical : Color.primary)
             .frame(width: 49, alignment: .trailing)
           Text(fresh ? (limit.reset == nil ? "—" : limit.countdown(now)) : "Cached")
-            .foregroundStyle(fresh ? Color.primary.opacity(0.75) : .orange)
+            .foregroundStyle(fresh ? Color.primary.opacity(0.75) : .warning)
             .frame(width: 55, alignment: .trailing)
         } else {
-          Text("Unavailable").foregroundStyle(.orange)
+          Text("Unavailable").foregroundStyle(.warning)
         }
       }.monospacedDigit().frame(height: 26).contentShape(Rectangle())
         .background(
           RoundedRectangle(cornerRadius: 5).fill(
             Color.primary.opacity(hovered == target ? 0.08 : 0)))
     }.help(hint).accessibilityHint(hint)
+      .accessibilityLabel(
+        [dial.title, title, reading?.limit.spoken(now, remaining: options.remaining) ?? "Unavailable"]
+          .joined(separator: ", ") + (reading != nil && !fresh ? ", cached" : ""))
       .onHover { hovered = $0 ? target : nil }
+  }
+}
+
+struct ExtraSpendRow: View {
+  @Environment(\.colorScheme) private var scheme
+  let account: Account
+  let now: Date
+  let options: DisplayOptions
+  var detail = false
+  var pinned = false
+
+  private func amount(_ spend: ExtraSpend) -> String {
+    let spent = (spend.cents / 100).formatted(.number.precision(.fractionLength(2)))
+    let cap =
+      spend.cap.map { " / " + ($0 / 100).formatted(.number.precision(.fractionLength(0...2))) }
+      ?? ""
+    return "Extra · " + spend.currency + " " + spent + cap
+  }
+
+  var body: some View {
+    if let usage = account.usage,
+      let spend = detail ? usage.extraSpend : usage.overviewSpend(at: now)
+    {
+      let tint =
+        scheme == .dark
+        ? Color(red: 1, green: 0.77, blue: 0.39) : Color(red: 0.58, green: 0.27, blue: 0)
+      VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: pinned ? 6 : 9) {
+          Text(amount(spend)).frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+          if let percent = spend.percent {
+            let meter = WindowLimit(label: "Extra spending", used: percent)
+            Meter(limit: meter, tint: tint).frame(width: pinned ? 70 : 94)
+            Text(meter.percent).frame(width: pinned ? 49 : 54, alignment: .trailing)
+            if pinned { Color.clear.frame(width: 55, height: 1) }
+          }
+        }.fontWeight(.semibold)
+        if let status = spend.status { Text(status) }
+        if !account.fresh(now, options) { Text("Cached spending") }
+      }.font(.system(size: 11)).monospacedDigit().foregroundStyle(tint)
+        .padding(.leading, detail ? 0 : 29).padding(.bottom, 9)
+        .accessibilityElement(children: .combine)
+    }
   }
 }

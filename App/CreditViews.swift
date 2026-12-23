@@ -106,17 +106,7 @@ struct CreditPreferences: View {
 private struct CreditMark: View {
   let provider: CreditProvider
   var body: some View {
-    Group {
-      if provider == .eleven {
-        HStack(spacing: 3) {
-          Rectangle().frame(width: 4)
-          Rectangle().frame(width: 4)
-        }.frame(height: 15)
-      } else {
-        Image(systemName: "arrow.triangle.branch").rotationEffect(.degrees(90)).font(
-          .system(size: 16, weight: .semibold))
-      }
-    }.frame(width: 20, height: 20).accessibilityHidden(true)
+    ProviderMark(provider: provider.rawValue.lowercased()).frame(width: 20, height: 20)
   }
 }
 
@@ -125,12 +115,11 @@ struct CreditSection: View {
   let now: Date
   let open: (String) -> Void
   @AppStorage("creditsCollapsed") private var collapsed = false
-  @Environment(\.colorScheme) private var scheme
   var body: some View {
     let rows = monitor.visibleCredits
     let low = rows.filter { $0.low(monitor.creditSettings) }
     let failed = rows.contains { $0.error != nil || $0.report?.remaining == nil }
-    let alert = scheme == .dark ? Color.orange : Color(red: 0.65, green: 0.28, blue: 0)
+    let alert = Color.warning
     if !rows.isEmpty {
       VStack(spacing: 0) {
         Button {
@@ -170,8 +159,10 @@ struct CreditSection: View {
                 }.lineLimit(1)
                 Spacer(minLength: 0)
                 if let fraction = row.report?.fraction {
-                  CreditMeter(fraction: monitor.options.remaining ? 1 - fraction : fraction).frame(
-                    width: 65)
+                  CreditMeter(
+                    provider: row.provider,
+                    fraction: monitor.options.remaining ? 1 - fraction : fraction
+                  ).frame(width: 65)
                 }
                 VStack(alignment: .trailing, spacing: 2) {
                   Text(row.report?.remaining.map(row.provider.amount) ?? "—")
@@ -209,13 +200,21 @@ struct CreditSection: View {
 }
 
 private struct CreditMeter: View {
+  @Environment(\.colorScheme) private var scheme
+  let provider: CreditProvider
   let fraction: Double
   var body: some View {
     GeometryReader { rect in
       Capsule().fill(Color.primary.opacity(0.14)).overlay(alignment: .leading) {
-        Capsule().fill(Color.mint).frame(width: rect.size.width * fraction)
+        Capsule().fill(provider.tint(dark: scheme == .dark)).frame(width: rect.size.width * fraction)
       }
-    }.frame(height: 5)
+    }.frame(height: 5).accessibilityHidden(true)
+  }
+}
+
+extension CreditProvider {
+  fileprivate func tint(dark: Bool) -> Color {
+    Account.dialColor(rawValue.lowercased(), dark: dark)
   }
 }
 
@@ -240,6 +239,7 @@ struct CreditDetail: View {
   let id: String
   let now: Date
   let close: () -> Void
+  @Environment(\.colorScheme) private var scheme
   @Environment(\.openSettings) private var openSettings
   var body: some View {
     VStack(spacing: 0) {
@@ -292,7 +292,7 @@ struct CreditDetail: View {
       if let error = row.error {
         Label(
           (row.report == nil ? "" : "Cached · ") + error, systemImage: "exclamationmark.triangle"
-        ).foregroundStyle(.orange)
+        ).foregroundStyle(.warning)
       }
       if let report = row.report {
         if let value = report.remaining {
@@ -304,7 +304,7 @@ struct CreditDetail: View {
         if let issue = report.issue { Text(issue).foregroundStyle(.secondary) }
         if let fraction = report.fraction {
           let value = monitor.options.remaining ? 1 - fraction : fraction
-          CreditMeter(fraction: value)
+          CreditMeter(provider: provider, fraction: value)
           Text(
             value.formatted(.percent.precision(.fractionLength(0...1)))
               + (monitor.options.remaining ? " left" : " used")
@@ -353,7 +353,7 @@ struct CreditDetail: View {
         Text(router ? "Balance · USD" : "Credits remaining").font(.caption.bold())
         Chart(row.points, id: \.date) { point in
           LineMark(x: .value("Time", point.date), y: .value("Remaining", point.remaining))
-            .foregroundStyle(.mint)
+            .foregroundStyle(provider.tint(dark: scheme == .dark))
         }.chartYScale(domain: .automatic(includesZero: false)).frame(height: 94)
         if let estimate = row.estimate(at: now) {
           Text("At recent pace, may run out " + estimate.formatted(.relative(presentation: .named)))

@@ -8,6 +8,24 @@ struct WindowLimit: Codable, Equatable, Sendable {
   var pace: Pace?
 }
 
+// Billing totals can survive a quota refill or the provider disabling further spend.
+struct ExtraSpend: Codable, Equatable, Sendable {
+  let cents: Double
+  let cap: Double?
+  let currency: String
+  let status: String?
+
+  init?(_ amount: Double?, cap: Double?, currency: String, status: String?) {
+    guard let amount, amount.isFinite, amount > 0 else { return nil }
+    cents = amount
+    self.cap = cap.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+    self.currency = currency
+    self.status = status
+  }
+
+  var percent: Double? { cap.map { cents / $0 * 100 } }
+}
+
 struct Usage: Codable, Equatable, Sendable {
   var windows: [WindowLimit] = []
   var plan: String?
@@ -17,6 +35,8 @@ struct Usage: Codable, Equatable, Sendable {
   var resetSummary: String?
   var applicableResets: Double?
   var grantIssue: String?
+  var extraSpend: ExtraSpend?
+  var observedAt: Date?
   var retry: Date?
 }
 
@@ -94,6 +114,7 @@ struct Grant: Codable, Equatable, Sendable {
 
 extension Usage {
   mutating func merge(_ other: Usage) {
+    extraSpend = extraSpend ?? other.extraSpend
     for w in other.windows where !windows.contains(where: { $0.label == w.label }) {
       windows.append(w)
     }
@@ -226,6 +247,13 @@ extension WindowLimit {
 }
 
 extension Usage {
+  func overviewSpend(at now: Date) -> ExtraSpend? {
+    guard windows.contains(where: {
+      !$0.scoped && $0.used >= 100 && ($0.reset ?? .distantFuture) > now
+    }) else { return nil }
+    return extraSpend
+  }
+
   func chartWindow(selected label: String?) -> WindowLimit? {
     if let label, let selected = windows.first(where: { $0.label == label }) { return selected }
     let weekly = windows.filter { $0.weeklyPriority > 0 }

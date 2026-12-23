@@ -94,23 +94,7 @@ struct Panel: View {
       }
       Divider()
       HStack(spacing: 8) {
-        HStack(spacing: 0) {
-          ForEach([false, true], id: \.self) { left in
-            Button {
-              monitor.options.remaining = left
-            } label: {
-              Text(left ? "Remaining" : "Used").fontWeight(
-                remaining == left ? .semibold : .regular
-              )
-              .frame(width: left ? 78 : 45, height: 21).contentShape(Rectangle())
-              .background(
-                RoundedRectangle(cornerRadius: 5).fill(
-                  Color.primary.opacity(remaining == left ? 0.15 : 0)))
-            }.buttonStyle(.plain).accessibilityAddTraits(remaining == left ? .isSelected : [])
-              .help(left ? "Show quota remaining" : "Show quota used")
-          }
-        }.padding(2).background(
-          RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.07)))
+        QuotaModePicker(remaining: $monitor.options.remaining)
         Label("Select a limit to chart", systemImage: "chart.xyaxis.line").font(.caption)
         Spacer()
         Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain).keyboardShortcut("q").help(
@@ -130,7 +114,7 @@ struct Panel: View {
           if !monitor.snapshot.readings.contains(where: { $0.target == pinned }) {
             HStack {
               Text(WindowLimit.displayName(for: pinned.label) + " · Unavailable")
-                .foregroundStyle(.orange).font(.callout)
+                .foregroundStyle(.warning).font(.callout)
               Spacer()
               PinButton(provider: provider, target: pinned, monitor: monitor)
             }.padding(.horizontal, 16)
@@ -158,6 +142,7 @@ struct Panel: View {
 }
 
 private struct AccountView: View {
+  @AppStorage("showExtraSpend") private var showExtraSpend = true
   @Environment(\.colorScheme) private var scheme
   let account: Account
   let now: Date
@@ -191,7 +176,7 @@ private struct AccountView: View {
         }
         Spacer()
         if let balance = account.usage?.balance {
-          Text(dollars(balance)).bold().foregroundStyle(balance < 20 ? Color.red : .primary)
+          Text(dollars(balance)).bold().foregroundStyle(balance < 20 ? Color.critical : .primary)
         }
         if let link {
           Button {
@@ -208,7 +193,7 @@ private struct AccountView: View {
           account.fetched.map { " · cached " + $0.formatted(.relative(presentation: .numeric)) }
           ?? ""
         Label(issue + stale, systemImage: "exclamationmark.circle").font(.callout).foregroundStyle(
-          .orange)
+          .warning)
       }
       if let usage = account.usage {
         let chart = usage.chartWindow(selected: target?.account == account.id ? target?.label : nil)
@@ -257,7 +242,7 @@ private struct AccountView: View {
               }
               Image(systemName: open ? "chevron.down" : "chevron.right").font(.caption2.bold())
             }.font(.callout).foregroundStyle(
-              first.urgent(now, lead: options.lead) ? Color.orange : .primary.opacity(0.85)
+              first.urgent(now, lead: options.lead) ? Color.warning : .primary.opacity(0.85)
             )
             .frame(minHeight: 23).contentShape(Rectangle())
           }.buttonStyle(.plain).help("Manual reset details")
@@ -279,6 +264,9 @@ private struct AccountView: View {
         } else if let ready = usage.applicableResets, ready > 0, !active.isEmpty {
           Text("\(ready.formatted()) usable now").font(.callout).foregroundStyle(
             .primary.opacity(0.8))
+        }
+        if showExtraSpend {
+          ExtraSpendRow(account: account, now: now, options: options, detail: true)
         }
         if !usage.notes.isEmpty {
           Text(usage.notes.joined(separator: "  ·  ")).font(.callout).foregroundStyle(
@@ -311,9 +299,7 @@ private struct LimitRow: View {
   }
   var value: String { remaining ? limit.remainingPercent : limit.percent }
   var accessibleName: String {
-    let reset = limit.reset == nil ? "" : ", resets in " + limit.countdown(now)
-    return limit.displayName + ", " + value + (remaining ? " left" : " used") + reset
-      + markerDescription
+    limit.displayName + ", " + limit.spoken(now, remaining: remaining) + markerDescription
   }
   var markerDescription: String {
     guard let marker else { return "" }
@@ -327,11 +313,15 @@ private struct LimitRow: View {
   }
   var content: some View {
     HStack(spacing: 8) {
-      Text(limit.displayName).fixedSize(horizontal: false, vertical: true).frame(
-        maxWidth: .infinity, alignment: .leading)
+      // A slight tightening keeps names such as "Claude and GPT · 5 hours" on one line.
+      ViewThatFits(in: .horizontal) {
+        Text(limit.displayName).lineLimit(1)
+        Text(limit.displayName).font(.system(size: 11)).tracking(-0.2).lineLimit(1)
+        Text(limit.displayName).fixedSize(horizontal: false, vertical: true)
+      }.frame(maxWidth: .infinity, alignment: .leading)
       Meter(limit: limit, remaining: remaining, tint: tint, marker: marker).frame(width: 46)
       Text(value).fontWeight(.semibold).foregroundStyle(
-        limit.used >= 90 ? Color.red : Color.primary
+        limit.used >= 90 ? Color.critical : Color.primary
       ).frame(minWidth: 48, alignment: .trailing)
       countdown
     }.font(.system(size: 12)).monospacedDigit().frame(minHeight: 29).contentShape(Rectangle())
@@ -351,6 +341,40 @@ private struct LimitRow: View {
       Text(limit.reset == nil ? "—" : limit.countdown(now))
     }.font(.callout).foregroundStyle(Color.primary.opacity(0.8)).frame(
       width: 67, alignment: .trailing)
+  }
+}
+
+// AppKit's segmented control intermittently ignores a fixed width in the panel and clips at the edge.
+struct Segments<Value: Hashable>: View {
+  let name: String
+  let options: [(value: Value, title: String, width: CGFloat)]
+  @Binding var selection: Value
+
+  var body: some View {
+    HStack(spacing: 0) {
+      ForEach(options, id: \.value) { option in
+        let selected = selection == option.value
+        Button {
+          selection = option.value
+        } label: {
+          Text(option.title).fontWeight(selected ? .semibold : .regular).lineLimit(1)
+            .frame(width: option.width, height: 21).contentShape(Rectangle())
+            .background(
+              RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(selected ? 0.15 : 0)))
+        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+      }
+    }.font(.system(size: 11)).padding(2)
+      .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.07)))
+      .accessibilityElement(children: .contain).accessibilityLabel(name)
+  }
+}
+
+struct QuotaModePicker: View {
+  @Binding var remaining: Bool
+  var body: some View {
+    Segments(
+      name: "Quota display", options: [(false, "Used", 48), (true, "Remaining", 74)],
+      selection: $remaining)
   }
 }
 

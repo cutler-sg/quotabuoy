@@ -68,6 +68,9 @@ import UserNotifications
     alertTask = Task { [snapshot, options] in await Alerts.sync(snapshot, options: options) }
   }
   let demo: Bool
+  var needsSetup: Bool {
+    demo ? CommandLine.arguments.contains("--setup") : connection == nil
+  }
   private var events = Set<AnyCancellable>()
   init() {
     demo =
@@ -281,6 +284,18 @@ import UserNotifications
       for i in monitor.snapshot.accounts.indices {
         monitor.snapshot.accounts[i].usage?.grants = []
       }
+    }
+    if CommandLine.arguments.contains("--setup") {
+      monitor.snapshot = Snapshot()
+      monitor.credits = []
+    }
+    if CommandLine.arguments.contains("--spend"),
+      let i = monitor.snapshot.accounts.firstIndex(where: { $0.provider == "claude" })
+    {
+      monitor.snapshot.accounts[i].usage?.windows[0] = WindowLimit(
+        label: "Weekly", used: 100, reset: .now + 90000)
+      monitor.snapshot.accounts[i].usage?.extraSpend = ExtraSpend(
+        1233, cap: 3000, currency: "SGD", status: "Out of credits")
     }
     if CommandLine.arguments.contains("--accounts") {
       monitor.options = DisplayOptions()

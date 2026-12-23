@@ -30,12 +30,7 @@ struct ProviderMark: View {
       {
         Image(nsImage: image).renderingMode(.original).resizable().scaledToFit()
       } else {
-        Image(
-          systemName: provider == "openrouter-direct"
-            ? "arrow.triangle.branch" : "questionmark.circle"
-        )
-        .resizable().scaledToFit().foregroundStyle(
-          Account.dialColor(provider, dark: scheme == .dark))
+        ProviderMonogram(provider: provider, tint: Account.dialColor(provider, dark: scheme == .dark))
       }
     }.accessibilityHidden(true)
   }
@@ -53,6 +48,8 @@ extension Account {
     case "antigravity":
       return dark
         ? Color(red: 0.76, green: 0.68, blue: 1) : Color(red: 0.35, green: 0.2, blue: 0.75)
+    case "elevenlabs": return dark ? .mint : Color(red: 0, green: 0.38, blue: 0.29)
+    case "openrouter", "openrouter-direct": return dark ? .white : .indigo
     case "xai":
       return dark ? Color(red: 1, green: 0.88, blue: 0.46) : Color(red: 0.55, green: 0.35, blue: 0)
     default:
@@ -71,7 +68,11 @@ extension WindowLimit {
   }
 
   var percent: String { used.formatted(.number.precision(.fractionLength(0...1))) + "%" }
-  var color: Color { used >= 90 ? .red : used >= 75 ? .orange : .mint }
+  var color: Color { used >= 90 ? .critical : used >= 75 ? .warning : .mint }
+  func spoken(_ now: Date, remaining: Bool) -> String {
+    (remaining ? remainingPercent + " left" : percent + " used")
+      + (reset == nil ? "" : ", resets in " + countdown(now))
+  }
   func countdown(_ now: Date) -> String {
     guard let reset else { return "" }
     let delta = reset.timeIntervalSince(now)
