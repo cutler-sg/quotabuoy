@@ -9,6 +9,7 @@ struct AccountGroup: View {
   @Environment(\.colorScheme) private var scheme
   private var options: DisplayOptions { monitor.options }
   private var snapshot: Snapshot { monitor.snapshot }
+  @AppStorage("showExtraSpend") private var showExtraSpend = true
   private var collapsed: Bool { options[collapsed: dial.id, connection: snapshot.connectionID] }
   private var tint: Color { Account.dialColor(dial.id, dark: scheme == .dark) }
 
@@ -26,7 +27,7 @@ struct AccountGroup: View {
                 Text("\(accounts.count)").font(.caption.bold()).padding(.horizontal, 5)
                   .background(.primary.opacity(0.12), in: Capsule())
                 if dial.stale {
-                  Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
+                  Image(systemName: "exclamationmark.circle").foregroundStyle(.warning)
                 }
                 Image(systemName: collapsed ? "chevron.right" : "chevron.down").foregroundStyle(
                   .secondary)
@@ -35,7 +36,7 @@ struct AccountGroup: View {
                 Text(
                   snapshot.nickname(reading.account, options) + " · " + reading.limit.displayName
                 )
-                .foregroundStyle(.secondary).lineLimit(1)
+                .foregroundStyle(.primary.opacity(0.75)).lineLimit(1)
               }
             }
             Spacer(minLength: 0)
@@ -43,14 +44,19 @@ struct AccountGroup: View {
               if let reading = dial.primary {
                 meter(reading.account, reading.limit)
               } else {
-                Text(dial.pins == nil ? "Unavailable" : "Pin unavailable").foregroundStyle(.orange)
+                Text(dial.pins == nil ? "Unavailable" : "Pin unavailable").foregroundStyle(.warning)
               }
             }
           }.frame(height: collapsed ? 56 : 36).contentShape(Rectangle())
         }.help(collapsed ? "Show all accounts" : "Collapse to the menu bar reading")
+          .accessibilityLabel(groupLabel).accessibilityValue(collapsed ? "Collapsed" : "Expanded")
         if !collapsed {
-          Button("Compare") { select(dial.primary?.target) }
-            .foregroundStyle(.secondary).help("Compare quota windows and view history")
+          Button {
+            select(dial.primary?.target)
+          } label: {
+            Text("Compare").foregroundStyle(.primary.opacity(0.75)).frame(height: 36)
+              .padding(.leading, 10).contentShape(Rectangle())
+          }.help("Compare quota windows and view history")
         }
       }
       if !collapsed {
@@ -58,13 +64,14 @@ struct AccountGroup: View {
           let targets = account.overviewTargets(dial.pins)
           if targets.isEmpty { row(account, nil) }
           ForEach(targets, id: \.self) { row(account, $0) }
+          if showExtraSpend { ExtraSpendRow(account: account, now: now, options: options) }
         }
         if let pins = dial.pins {
           ForEach([pins.primary, pins.secondary].compactMap { $0 }, id: \.self) { pin in
             if !accounts.contains(where: { $0.id == pin.account }) {
               HStack {
                 PinButton(provider: dial.id, target: pin, monitor: monitor)
-                Text("Pinned account unavailable").foregroundStyle(.orange)
+                Text("Pinned account unavailable").foregroundStyle(.warning)
                 Spacer()
               }
             }
@@ -73,7 +80,17 @@ struct AccountGroup: View {
         Color.clear.frame(height: 6)
       }
     }.padding(.horizontal, 17)
-      .overlay(alignment: .bottom) { Divider().padding(.horizontal, 17) }
+
+  }
+
+  private var groupLabel: String {
+    let reading = collapsed ? dial.primary : nil
+    return [
+      dial.title, "\(accounts.count) accounts",
+      reading.map { snapshot.nickname($0.account, options) + " " + $0.limit.displayName },
+      reading?.limit.spoken(now, remaining: options.remaining),
+      dial.stale ? "Check account" : nil,
+    ].compactMap { $0 }.joined(separator: ", ")
   }
 
   private func row(_ account: Account, _ target: QuotaTarget?) -> some View {
@@ -100,18 +117,24 @@ struct AccountGroup: View {
             Text(
               [account.usage?.plan, target.map { WindowLimit.displayName(for: $0.label) }]
                 .compactMap { $0 }.joined(separator: " · ")
-            ).foregroundStyle(.secondary)
+            ).foregroundStyle(.primary.opacity(0.75))
           }.lineLimit(1)
           Spacer(minLength: 0)
           if let limit {
             meter(account, limit)
           } else {
-            Text(target == nil ? "No quota" : "Pin unavailable").foregroundStyle(.orange)
+            Text(target == nil ? "No quota" : "Pin unavailable").foregroundStyle(.warning)
           }
         }.frame(height: 41).contentShape(Rectangle())
       }.help(
         (target != nil && dial.primary?.target == target ? "Menu bar ring · " : "")
-          + "Compare accounts and inspect " + name)
+          + "Compare accounts and inspect " + name
+      ).accessibilityLabel(
+        [
+          dial.title, name, target.map { WindowLimit.displayName(for: $0.label) },
+          limit?.spoken(now, remaining: options.remaining) ?? "Unavailable",
+          account.fresh(now, options) ? nil : "Cached",
+        ].compactMap { $0 }.joined(separator: ", "))
     }
   }
 
@@ -124,9 +147,9 @@ struct AccountGroup: View {
     VStack(alignment: .trailing, spacing: 2) {
       Text(options.remaining ? limit.remainingPercent : limit.percent)
         .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(limit.used >= 90 ? Color.red : Color.primary)
+        .foregroundStyle(limit.used >= 90 ? Color.critical : Color.primary)
       Text(fresh ? (limit.reset == nil ? "—" : limit.countdown(now)) : "Cached")
-        .foregroundStyle(fresh ? Color.primary.opacity(0.75) : .orange)
+        .foregroundStyle(fresh ? Color.primary.opacity(0.75) : .warning)
     }.monospacedDigit().frame(width: 54, alignment: .trailing)
   }
 }
@@ -196,13 +219,13 @@ struct AccountComparison: View {
       VStack(spacing: 4) {
         HStack(spacing: 2) {
           Text(fresh ? (limit.reset == nil ? "—" : limit.countdown(now)) : "Cached")
-            .foregroundStyle(fresh ? Color.secondary : Color.orange)
+            .foregroundStyle(fresh ? Color.secondary : Color.warning)
           Spacer(minLength: 0)
           if pins?.primary == target {
             Circle().fill(tint).frame(width: 5, height: 5).accessibilityLabel("Menu bar ring")
           }
           Text(options.remaining ? limit.remainingPercent : limit.percent)
-            .fontWeight(.semibold).foregroundStyle(limit.used >= 90 ? Color.red : Color.primary)
+            .fontWeight(.semibold).foregroundStyle(limit.used >= 90 ? Color.critical : Color.primary)
         }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
         Meter(limit: limit, remaining: options.remaining, tint: tint, marker: nil)
       }.frame(width: 94, height: 36).contentShape(Rectangle())

@@ -87,13 +87,14 @@ struct QuotaView: View {
         if entry.snapshot.accounts.flatMap({ $0.usage?.grants ?? [] }).contains(where: {
           $0.urgent(entry.date, lead: options.lead)
         }) {
-          Image(systemName: "bell.badge.fill").foregroundStyle(.orange).accessibilityLabel(
+          Image(systemName: "bell.badge.fill").foregroundStyle(.warning).accessibilityLabel(
             "Manual reset expiring")
         }
         if entry.snapshot.issue != nil
           || entry.snapshot.accounts.contains(where: { $0.issue != nil })
         {
-          Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+          Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.warning)
+            .accessibilityLabel("Check accounts in QuotaBuoy")
         }
       }.font(.caption)
       HStack(spacing: 16) {
@@ -126,10 +127,11 @@ struct QuotaView: View {
       }.font(.caption.bold())
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         Text(options.remaining ? limit.remainingPercent : limit.percent).font(
-          .title.bold().monospacedDigit())
+          .title.bold().monospacedDigit()
+        ).foregroundStyle(limit.used >= 90 ? Color.critical : Color.primary)
         Spacer(minLength: 0)
         if fresh, limit.risk(at: entry.date, options: options) != nil {
-          Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(.orange)
+          Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(.warning)
             .accessibilityLabel("May run out before reset")
         }
       }
@@ -144,7 +146,7 @@ struct QuotaView: View {
         }
         Spacer(minLength: 1)
         if let date = account.fetched {
-          if !fresh { Text("Cached").foregroundStyle(.orange) }
+          if !fresh { Text("Cached").foregroundStyle(.warning) }
           Text(date, style: .time)
         }
       }.font(.caption2).foregroundStyle(.secondary)

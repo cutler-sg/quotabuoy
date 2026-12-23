@@ -103,7 +103,7 @@ For a build with the publisher included, generate with `xcodegen generate --spec
 
 Optional credit monitoring is under Settings → Credits. OpenRouter uses the v8 relay. ElevenLabs uses a separate restricted API key stored in Keychain and sent directly to ElevenLabs. Neither balance is shared with iPhone.
 
-QuotaBuoy tries the v8 management API and falls back to v0. Other providers may supply a v8 quota plugin. A detected account can lack a usable quota endpoint. Such accounts remain visible. Plans and available fields vary.
+QuotaBuoy tries the v8 management API and falls back to v0. For Claude, Codex and Devin, the Mac prefers recent account observations from CLIProxyAPI. It then tries a quota plugin advertised by the proxy. For missing coverage it can still ask the proxy to relay provider-specific requests, including for Claude and Codex reset credits. A detected account can lack a usable quota endpoint. Such accounts remain visible. Plans and available fields vary.
 
 ## Frequently asked questions
 
@@ -123,4 +123,4 @@ Normalized readings stay in `~/Library/Application Support/QuotaBuoy/history.sql
 
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a security issue](SECURITY.md) · [MIT license](LICENSE)
 
-Provider artwork comes from [CLIProxyAPI Management Center](https://github.com/router-for-me/Cli-Proxy-API-Management-Center/tree/34951f816c2f55b736616b24c2e8e5e14c7af3d4/src/assets/icons). See the [upstream MIT notice](Logos/ManagementCenter-LICENSE.txt). Names and marks belong to their respective owners. QuotaBuoy is independent of the providers.
+Default builds use QuotaBuoy monograms. The build setting `QUOTABUOY_PROVIDER_LOGOS=YES` includes optional artwork for use where authorized. Provider artwork comes from [CLIProxyAPI Management Center](https://github.com/router-for-me/Cli-Proxy-API-Management-Center/tree/34951f816c2f55b736616b24c2e8e5e14c7af3d4/src/assets/icons). See the [upstream MIT notice](Logos/ManagementCenter-LICENSE.txt). Names and marks belong to their respective owners. QuotaBuoy is independent of the providers.

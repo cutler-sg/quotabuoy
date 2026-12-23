@@ -95,6 +95,21 @@ actor Proxy: Source {
           management: false))
     }
     guard let management else { throw Failure.invalid }
+    var preferred = item.recentObservation(at: .now)
+    if preferred == nil, let path = item.quotaPath(v8: management.v8) {
+      do {
+        let response = try await send(
+          management.url.appending(path: path), key: management.key,
+          body: JSONEncoder().encode(["auth_index": item.index]))
+        let quota = Decode.grouped(try Decode.object(response))
+        if !quota.windows.isEmpty || (!item.hasRelay && !quota.notes.isEmpty) { preferred = quota }
+      } catch let failure as Failure
+        where ["Proxy HTTP 404", "Proxy HTTP 405", "Proxy HTTP 501"].contains(failure.message)
+      {
+        // Older hosts can advertise a route that is no longer installed.
+      }
+    }
+    if let preferred, item.provider != "claude" && item.provider != "codex" { return preferred }
     var headers = ["Authorization": "Bearer $TOKEN$", "Content-Type": "application/json"]
     func read(_ headers: [String: String], _ url: String, _ data: String? = nil) async throws
       -> Decode.Object
@@ -123,28 +138,31 @@ actor Proxy: Source {
       }
       let base =
         claude ? "https://api.anthropic.com/api/oauth/" : "https://chatgpt.com/backend-api/wham/"
-      let body = try await read(headers, base + "usage")
-      result = try Decode.usage(body, provider: item.provider, now: .now)
+      if let preferred {
+        result = preferred
+      } else {
+        let body = try await read(headers, base + "usage")
+        result = try Decode.usage(body, provider: item.provider, now: .now)
+      }
       do {
-        let details = try await read(
-          headers,
-          base + (claude ? "usage?cedar_ember=1&skip_spend=1" : "rate-limit-reset-credits"))
+        // Passive Claude observations omit spending. Include it in the existing grant request.
+        let grantPath = preferred == nil ? "usage?cedar_ember=1&skip_spend=1" : "usage?cedar_ember=1"
+        let details = try await read(headers, base + (claude ? grantPath : "rate-limit-reset-credits"))
+        if claude, preferred != nil {
+          result.merge(Decode.claude(details))
+        }
         result.grants = try Decode.grants(details, claude: claude)
       } catch {
         result.grantIssue = "Reset details unavailable"
         result.retry = (error as? Failure)?.retry
       }
-      if claude, result.retry == nil, let profile = try? await read(headers, base + "profile"),
+      if result.plan == nil { result.plan = item.plan }
+      if claude, result.plan == nil, result.retry == nil,
+        let profile = try? await read(headers, base + "profile"),
         let org = profile["organization"] as? Decode.Object,
         let tier = org["rate_limit_tier"] as? String
       {
-        if tier.hasSuffix("claude_max_20x") {
-          result.plan = "Max 20×"
-        } else if tier.hasSuffix("claude_max_5x") {
-          result.plan = "Max 5×"
-        } else if tier.hasSuffix("claude_pro") {
-          result.plan = "Pro"
-        }
+        result.plan = Decode.claudePlan(tier)
       }
     case "antigravity":
       headers["User-Agent"] = "antigravity/hub/2.23.0 darwin/arm64"
@@ -211,13 +229,7 @@ actor Proxy: Source {
           #"{"metadata":{"ideName":"chisel","ideVersion":"3000.10.21","apiKey":"$TOKEN$","locale":"en","os":"darwin","extensionVersion":"3000.10.21","clientName":"chisel"}}"#
         ))
     default:
-      guard management.v8, let plugin = item.plugin else {
-        throw Failure(message: "No supported proxy quota route")
-      }
-      let url = management.url.appending(path: "plugins/\(plugin)/quota")
-      let response = try await send(
-        url, key: management.key, body: JSONEncoder().encode(["auth_index": item.index]))
-      result = Decode.grouped(try Decode.object(response))
+      throw Failure(message: "No supported proxy quota route")
     }
     guard
       !result.windows.isEmpty || !result.notes.isEmpty || result.resetSummary != nil

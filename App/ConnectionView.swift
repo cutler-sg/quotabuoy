@@ -55,7 +55,7 @@ struct ConnectionView: View {
         }
       } footer: {
         if let message {
-          Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+          Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.warning)
         } else if saved {
           Label("Connection verified and saved", systemImage: "checkmark.circle.fill")
             .foregroundStyle(.green)

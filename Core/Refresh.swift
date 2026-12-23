@@ -41,8 +41,20 @@ extension Snapshot {
         group.addTask {
           var row = old
           do {
-            row.usage = try await source.fetch(item)
-            row.fetched = now
+            var request = item
+            if let observation = request.observation {
+              // Claude's reset request also returns model limits. Other providers need full coverage.
+              let previous =
+                old.usage?.windows.filter { item.provider != "claude" || !$0.scoped } ?? []
+              if (observation.observedAt ?? .distantPast) < (old.fetched ?? .distantPast)
+                || !Set(previous.map(\.label)).isSubset(of: observation.windows.map(\.label))
+              {
+                request.observation = nil
+              }
+            }
+            let usage = try await source.fetch(request)
+            row.usage = usage
+            row.fetched = usage.observedAt ?? now
             row.issue = nil
             row.retry = row.usage?.retry
           } catch {

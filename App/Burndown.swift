@@ -44,13 +44,11 @@ struct Burndown: View {
       HStack {
         Text(limit.displayName).font(.callout.weight(.semibold)).lineLimit(2)
         Spacer()
-        Picker(
-          "Range",
-          selection: Binding(get: { days == 0 && cycle == nil ? 7 : days }, set: { days = $0 })
-        ) {
-          if account.fresh(now, options), limit.cycle(at: now) != nil { Text("Cycle").tag(0) }
-          ForEach([1, 7, 30, 90], id: \.self) { Text("\($0)d").tag($0) }
-        }.labelsHidden().pickerStyle(.segmented).controlSize(.small).frame(width: 197)
+        Segments(
+          name: "Range",
+          options: (account.fresh(now, options) && limit.cycle(at: now) != nil
+            ? [(0, "Cycle", 42)] : []) + [1, 7, 30, 90].map { ($0, "\($0)d", 34) },
+          selection: Binding(get: { days == 0 && cycle == nil ? 7 : days }, set: { days = $0 }))
       }
       if let cycle {
         HStack(alignment: .firstTextBaseline) {
@@ -68,9 +66,11 @@ struct Burndown: View {
         plot(rows, events, risk)
         HStack(spacing: 10) {
           if cycle != nil {
-            Text("━ Measured")
-            Text("┄ Even pace").foregroundStyle(.secondary)
-            if risk != nil { Text("╌ Estimate").foregroundStyle(.orange) }
+            legend("Measured", Account.dialColor(account.provider, dark: scheme == .dark))
+            legend("Even pace", .secondary, StrokeStyle(lineWidth: 1, dash: [2, 4]))
+            if risk != nil {
+              legend("Estimate", .warning, StrokeStyle(lineWidth: 2, dash: [5, 4]))
+            }
           } else {
             Text(options.remaining ? "Remaining" : "Used").bold()
           }
@@ -89,7 +89,7 @@ struct Burndown: View {
         if let event = events.last {
           Text(
             "\(events.count) possible early reset\(events.count == 1 ? "" : "s") · latest \(event.date.formatted(date:.abbreviated,time:.shortened))"
-          ).foregroundStyle(.orange)
+          ).foregroundStyle(.warning)
         }
       }
       if let risk, let reset = limit.reset {
@@ -140,6 +140,18 @@ struct Burndown: View {
       }
   }
 
+  private func legend(
+    _ name: String, _ color: Color, _ stroke: StrokeStyle = StrokeStyle(lineWidth: 2)
+  ) -> some View {
+    HStack(spacing: 4) {
+      Path { path in
+        path.move(to: CGPoint(x: 0, y: 4))
+        path.addLine(to: CGPoint(x: 18, y: 4))
+      }.stroke(color, style: stroke).frame(width: 18, height: 8).accessibilityHidden(true)
+      Text(name).foregroundStyle(.primary.opacity(0.8))
+    }
+  }
+
   private func plot(_ rows: [Sample], _ events: [Sample], _ risk: Pace?) -> some View {
     let tint = Account.dialColor(account.provider, dark: scheme == .dark)
     var segment = 0
@@ -184,7 +196,7 @@ struct Burndown: View {
           LineMark(
             x: .value("Time", date), y: .value("Quota", value(date == last.date ? last.used : 100)),
             series: .value("Line", -2)
-          ).foregroundStyle(.orange).lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
+          ).foregroundStyle(.warning).lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
         }
       }
       if let point {
@@ -192,7 +204,7 @@ struct Burndown: View {
           .foregroundStyle(tint).symbolSize(32)
       }
       ForEach(events) { event in
-        RuleMark(x: .value("Possible early reset", event.date)).foregroundStyle(.orange).lineStyle(
+        RuleMark(x: .value("Possible early reset", event.date)).foregroundStyle(.warning).lineStyle(
           StrokeStyle(dash: [3, 3]))
       }
     }.chartXScale(domain: range).chartYScale(domain: 0...100).chartYAxis {

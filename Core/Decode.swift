@@ -10,6 +10,9 @@ struct Credential: Sendable {
   var project: String?
   var userID: String?
   var plugin: String?
+  var plan: String?
+  var supportsQuota = false
+  var observation: Usage?
   var international = false
   var endpointID: String?
   var id: String {
@@ -89,7 +92,12 @@ enum Decode {
       item.project = field(["project_id", "projectId", "gemini_virtual_project"])
       item.userID = field(["sub", "subject", "user_id", "userId"])
       item.international = international
-      if let plugin = field(["quota_plugin_id", "quotaPluginId"]),
+      if provider == "claude" {
+        item.plan = claudePlan(file["rate_limit_tier"] as? String)
+      }
+      item.supportsQuota = file["supports_quota"] as? Bool == true
+      item.observation = observation(file["quota"], provider: provider)
+      if let plugin = (file["quota_plugin_id"] ?? file["quotaPluginId"]) as? String,
         plugin.range(of: #"^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$"#, options: .regularExpression) != nil
       {
         item.plugin = plugin
@@ -147,6 +155,14 @@ enum Decode {
     return usage
   }
 
+  static func claudePlan(_ tier: String?) -> String? {
+    guard let tier else { return nil }
+    if tier.hasSuffix("claude_max_20x") { return "Max 20×" }
+    if tier.hasSuffix("claude_max_5x") { return "Max 5×" }
+    if tier.hasSuffix("claude_pro") { return "Pro" }
+    return nil
+  }
+
   static func claude(_ body: Object) -> Usage {
     var usage = Usage()
     func append(_ label: String, _ item: Object, scoped: Bool) {
@@ -191,16 +207,18 @@ enum Decode {
         usage.notes.append(label + " · " + dollars(remaining) + " left")
       }
     }
-    if let extra = body["extra_usage"] as? Object, extra["is_enabled"] as? Bool == true {
-      append("Extra usage", extra, scoped: true)
-      if let used = number(extra["used_credits"]) {
-        let currency = extra["currency"] as? String ?? "USD"
-        func amount(_ n: Double) -> String {
-          (n / 100).formatted(.currency(code: currency).presentation(.isoCode))
-        }
-        let cap = number(extra["monthly_limit"]).map { " of " + amount($0) } ?? ""
-        usage.notes.append("Extra spend " + amount(used) + cap)
+    if let extra = body["extra_usage"] as? Object {
+      let status: String?
+      if extra["disabled_reason"] as? String == "out_of_credits" {
+        status = "Out of credits"
+      } else if extra["spend_limit_reached"] as? Bool == true {
+        status = "Spending cap reached"
+      } else {
+        status = extra["is_enabled"] as? Bool == false ? "Extra usage disabled" : nil
       }
+      usage.extraSpend = ExtraSpend(
+        number(extra["used_credits"]), cap: number(extra["monthly_limit"]),
+        currency: extra["currency"] as? String ?? "USD", status: status)
     }
     return usage
   }

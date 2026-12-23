@@ -13,6 +13,12 @@ struct DisplayOptions: Codable, Equatable, Sendable {
   var interval: TimeInterval = 600
   var lead: TimeInterval { Double(leadHours) * 3600 }
   var freshness: TimeInterval { max(900, interval * 2) }
+
+  // Before Swift 6.4 a private stored property makes the synthesized initializer private.
+  init(remaining: Bool = false, leadHours: Int = 24) {
+    self.remaining = remaining
+    self.leadHours = leadHours
+  }
 }
 
 struct Pace: Codable, Equatable, Sendable {

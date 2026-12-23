@@ -73,14 +73,18 @@ actor History {
     sqlite3_bind_text(stmt, 1, account, -1, copy)
     sqlite3_bind_text(stmt, 2, label, -1, copy)
   }
-  func record(_ snapshot: Snapshot, now: Date = .now) throws {
+  @discardableResult
+  func record(_ snapshot: Snapshot, now: Date = .now) throws -> Set<QuotaTarget> {
+    var inserted = Set<QuotaTarget>()
     try database { db in
       try execute(db, "BEGIN")
       try execute(db, "DELETE FROM samples WHERE time < \(now.timeIntervalSince1970 - 90*86400)")
       let stmt = try statement(db, "INSERT OR IGNORE INTO samples VALUES (?,?,?,?,?)")
       defer { sqlite3_finalize(stmt) }
       for account in snapshot.accounts where account.issue == nil {
-        guard let date = account.fetched, date == snapshot.checked else { continue }
+        guard let date = account.fetched,
+          date == snapshot.checked || date == account.usage?.observedAt
+        else { continue }
         for window in account.usage?.windows ?? [] {
           sqlite3_reset(stmt)
           bind(stmt, account.id, window.label)
@@ -94,10 +98,14 @@ actor History {
           guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw Failure(message: "Sample write failed")
           }
+          if sqlite3_changes(db) > 0 {
+            inserted.insert(QuotaTarget(account: account.id, label: window.label))
+          }
         }
       }
       try execute(db, "COMMIT")
     }
+    return inserted
   }
   func samples(_ account: String, _ label: String, since: Date) throws -> [Sample] {
     try database { db in
@@ -163,19 +171,22 @@ extension WindowLimit {
 
 extension History {
   func measured(_ snapshot: Snapshot) throws -> (Snapshot, [EarlyReset]) {
-    try record(snapshot)
+    let inserted = try record(snapshot)
     var copy = snapshot
     var resets: [EarlyReset] = []
     for i in copy.accounts.indices {
       let account = copy.accounts[i]
-      guard let date = account.fetched, date == copy.checked, account.issue == nil,
+      guard let date = account.fetched, date == copy.checked || date == account.usage?.observedAt,
+        account.issue == nil,
         var usage = account.usage
       else { continue }
       for j in usage.windows.indices {
         let limit = usage.windows[j]
         let points = try samples(account.id, limit.label, since: date.addingTimeInterval(-172800))
         let target = QuotaTarget(account: account.id, label: limit.label)
-        if let reset = EarlyReset.detected(points, target: target, checked: date) {
+        if inserted.contains(target),
+          let reset = EarlyReset.detected(points, target: target, checked: date)
+        {
           resets.append(reset)
         }
         usage.windows[j].pace = limit.forecast(points, at: date)

@@ -5,6 +5,7 @@ struct Preferences: View {
   enum Tab { case general, accounts, pace, connection, credits, cloud }
   @ObservedObject var monitor: Monitor
   @AppStorage(Alerts.earlyKey) private var earlyAlerts = false
+  @AppStorage("showExtraSpend") private var showExtraSpend = true
   @State private var denied = false
   @AppStorage("hiddenProviders") private var hidden = ""
 
@@ -76,6 +77,13 @@ struct Preferences: View {
         RefreshEditor(monitor: monitor)
       }
       Section {
+        Toggle("Show extra spending", isOn: $showExtraSpend)
+      } header: {
+        Text("Display")
+      } footer: {
+        Text("Reported spending appears under exhausted quotas and in account details.")
+      }
+      Section {
         LabeledContent("Menu bar preview") {
           DialStrip(
             dials: monitor.snapshot.menuDials(hidden: hidden, options: monitor.options),
@@ -101,7 +109,7 @@ struct Preferences: View {
                   )
                   .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 } else if dial.pins != nil {
-                  Text("Pin unavailable").foregroundStyle(.orange)
+                  Text("Pin unavailable").foregroundStyle(.warning)
                 }
               }
               Spacer()
@@ -163,7 +171,7 @@ private struct RefreshEditor: View {
       }
     } label: {
       Text("Refresh every")
-      Text("Minimum 4 minutes · Default 10").foregroundStyle(valid ? Color.secondary : .orange)
+      Text("Minimum 4 minutes · Default 10").foregroundStyle(valid ? Color.secondary : .warning)
     }.onAppear { draft = String(monitor.interval.minutes) }
   }
 }
@@ -256,7 +264,7 @@ private struct AliasEditor: View {
           .frame(width: 175).accessibilityLabel("\(account.title) \(code) nickname").onSubmit(save)
         Button("Save", action: save).disabled(value == saved || problem != nil)
       }
-      if let problem { Text(problem).font(.caption).foregroundStyle(.orange) }
+      if let problem { Text(problem).font(.caption).foregroundStyle(.warning) }
     }
   }
 }

@@ -23,7 +23,7 @@ struct ResetTimeline: View {
           select(next)
         } label: {
           VStack(alignment: .leading, spacing: 4) {
-            Label("Next manual reset expiry", systemImage: "bell").foregroundStyle(.orange).font(
+            Label("Next manual reset expiry", systemImage: "bell").foregroundStyle(.warning).font(
               .callout)
             Text(
               snapshot.title(next.account, monitor.options) + " · "
@@ -46,12 +46,12 @@ struct ResetTimeline: View {
                   .fontWeight(.medium)
                 if let grant = event.grant {
                   Text("\(grant.count)× credit expires" + (grant.paused ? " · paused" : ""))
-                    .foregroundStyle(.orange).font(.caption)
+                    .foregroundStyle(.warning).font(.caption)
                 } else if let limit = event.window {
                   Text(limit.displayName + " refill").font(.caption).foregroundStyle(.secondary)
                 }
                 if !event.account.fresh(now, monitor.options) {
-                  Text("Cached").font(.caption).foregroundStyle(.orange)
+                  Text("Cached").font(.caption).foregroundStyle(.warning)
                 }
               }
               Spacer()
