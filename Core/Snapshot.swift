@@ -55,7 +55,14 @@ struct Account: Identifiable, Codable, Equatable, Sendable {
     case "xai": "xAI"
     case "antigravity": "Antigravity"
     case "openrouter-direct": "OpenRouter"
-    default: provider.capitalized
+    case "openai": "OpenAI"
+    case "openai-compatibility": "OpenAI compatible"
+    case "github-copilot": "Copilot"
+    case "deepseek": "DeepSeek"
+    case "minimax": "MiniMax"
+    case "glm": "GLM"
+    case "iflow": "iFlow"
+    default: provider.replacingOccurrences(of: "-", with: " ").capitalized
     }
   }
 

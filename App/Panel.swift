@@ -10,6 +10,7 @@ struct Panel: View {
   @State var timeline = false
   @State var target: QuotaTarget?
   @State var historyDays = 0
+  @Environment(\.openSettings) private var openSettings
   private var remaining: Bool { monitor.options.remaining }
   private var accounts: [Account] {
     monitor.snapshot.accounts.sorted { $0.displayOrder < $1.displayOrder }
@@ -45,7 +46,22 @@ struct Panel: View {
     }.background(
       scheme == .dark
         ? Color(red: 0.14, green: 0.12, blue: 0.22).opacity(0.94)
-        : Color(red: 0.97, green: 0.97, blue: 1).opacity(0.94))
+        : Color(red: 0.97, green: 0.97, blue: 1).opacity(0.94)
+    ).background { shortcuts }
+  }
+
+  // Shortcuts inside a closed menu are not reliably dispatched from the menu bar panel.
+  private var shortcuts: some View {
+    func settings(_ tab: Preferences.Tab) {
+      monitor.settingsTab = tab
+      NSApp.activate()
+      openSettings()
+    }
+    return Group {
+      Button("Settings") { settings(.general) }.keyboardShortcut(",")
+      Button("Connection settings") { settings(.connection) }.keyboardShortcut("k")
+      Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
+    }.buttonStyle(.plain).opacity(0).allowsHitTesting(false).accessibilityHidden(true)
   }
 
   private var detail: some View {
@@ -65,7 +81,7 @@ struct Panel: View {
           if monitor.busy {
             Text("Refreshing…")
           } else if let date = snapshot.checked {
-            Text("Checked " + date.formatted(date: .omitted, time: .shortened))
+            Text("Checked " + clock(date, now))
           }
         }.font(.callout).foregroundStyle(.primary.opacity(0.75))
         Button(action: monitor.refresh) {
@@ -77,7 +93,7 @@ struct Panel: View {
       }.padding(.horizontal, 16).padding(.vertical, 9)
       Divider()
       if let message = snapshot.issue {
-        Label(message, systemImage: "exclamationmark.triangle").padding(10)
+        Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.warning).padding(10)
       }
       if accounts.isEmpty
         || (provider != nil && !accounts.contains { $0.provider == provider })
@@ -97,8 +113,7 @@ struct Panel: View {
         QuotaModePicker(remaining: $monitor.options.remaining)
         Label("Select a limit to chart", systemImage: "chart.xyaxis.line").font(.caption)
         Spacer()
-        Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain).keyboardShortcut("q").help(
-          "Quit QuotaBuoy (⌘Q)")
+        Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain).help("Quit QuotaBuoy (⌘Q)")
       }.font(.callout).padding(.horizontal, 16).padding(.vertical, 9)
     }.frame(width: 382).fixedSize(horizontal: true, vertical: true)
   }
@@ -170,6 +185,7 @@ private struct AccountView: View {
         Text(account.title).font(.headline)
         if multiple || options[alias: account, connection: monitor.snapshot.connectionID] != nil {
           Text(monitor.snapshot.nickname(account, options)).fontWeight(.medium).lineLimit(1)
+            .layoutPriority(1)
         }
         if let plan = account.usage?.plan {
           Text(plan).font(.callout).foregroundStyle(.primary.opacity(0.72)).lineLimit(1)
@@ -321,7 +337,7 @@ private struct LimitRow: View {
       }.frame(maxWidth: .infinity, alignment: .leading)
       Meter(limit: limit, remaining: remaining, tint: tint, marker: marker).frame(width: 46)
       Text(value).fontWeight(.semibold).foregroundStyle(
-        limit.used >= 90 ? Color.critical : Color.primary
+        limit.critical(now) ? Color.critical : Color.primary
       ).frame(minWidth: 48, alignment: .trailing)
       countdown
     }.font(.system(size: 12)).monospacedDigit().frame(minHeight: 29).contentShape(Rectangle())
@@ -335,13 +351,24 @@ private struct LimitRow: View {
     HStack(spacing: 4) {
       if hover {
         Image(systemName: "chart.xyaxis.line")
-      } else if limit.reset != nil {
+      } else if limit.reset != nil && !limit.due(now) {
         Image(systemName: "clock").font(.caption2)
       }
-      Text(limit.reset == nil ? "—" : limit.countdown(now))
+      Text(limit.reset == nil ? "—" : limit.countdown(now)).lineLimit(1).minimumScaleFactor(0.8)
     }.font(.callout).foregroundStyle(Color.primary.opacity(0.8)).frame(
       width: 67, alignment: .trailing)
   }
+}
+
+func counted(_ count: Int, _ noun: String) -> String {
+  "\(count) \(noun)" + (count == 1 ? "" : "s")
+}
+
+// A bare time reads as today, so older dates carry their weekday.
+func clock(_ date: Date, _ now: Date) -> String {
+  Calendar.current.isDate(date, inSameDayAs: now)
+    ? date.formatted(date: .omitted, time: .shortened)
+    : date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
 }
 
 // AppKit's segmented control intermittently ignores a fixed width in the panel and clips at the edge.

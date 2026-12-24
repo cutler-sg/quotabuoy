@@ -1,6 +1,7 @@
 import Foundation
 
 enum Highlight: Identifiable, Sendable {
+  case offline(String, Date?)
   case stale(Account)
   case risk(Reading)
   case expiry(Account, Date)
@@ -9,6 +10,7 @@ enum Highlight: Identifiable, Sendable {
 
   var id: String {
     switch self {
+    case .offline: "offline"
     case .stale(let account): "stale/" + account.id
     case .risk(let reading): "risk/" + reading.id
     case .expiry(let account, _): "expiry/" + account.id
@@ -19,14 +21,28 @@ enum Highlight: Identifiable, Sendable {
 }
 
 extension Snapshot {
+  /// Whether the failed connection notice already gives this account's reading time.
+  func explains(_ account: Account) -> Bool {
+    guard issue != nil, let date = account.fetched,
+      let newest = accounts.compactMap(\.fetched).max()
+    else { return false }
+    return newest.timeIntervalSince(date) < 300
+  }
+
   func highlights(
     at now: Date, options: DisplayOptions, dials: [ProviderDial],
     notices: [EarlyReset]
   ) -> [Highlight] {
-    var result = accounts.filter { !$0.fresh(now, options) }.map(Highlight.stale)
+    var result: [Highlight] = []
+    // One failed connection makes every account stale. Report it once.
+    if let issue {
+      result.append(.offline(issue, accounts.compactMap(\.fetched).max()))
+    } else {
+      result = accounts.filter { !$0.fresh(now, options) }.map(Highlight.stale)
+    }
     let live = readings.filter { $0.account.fresh(now, options) }
     let risks = live.filter {
-      $0.limit.used >= 90 || $0.limit.risk(at: now, options: options) != nil
+      $0.limit.critical(now) || $0.limit.risk(at: now, options: options) != nil
     }
     .sorted {
       let a = $0.limit.risk(at: now, options: options)?.exhaustion ?? .distantFuture

@@ -11,6 +11,7 @@ struct Burndown: View {
   @Environment(\.colorScheme) private var scheme
   @State private var history: [Sample] = []
   @State private var loadFailed = false
+  @State private var loaded = false
   @State private var cursor: Date?
   @State private var explain = false
 
@@ -60,8 +61,10 @@ struct Burndown: View {
         }
       }
       if rows.count < 2 {
-        Text(loadFailed ? "History unavailable" : "Waiting for a second measurement")
-          .foregroundStyle(.secondary)
+        Text(
+          loadFailed
+            ? "History unavailable" : loaded || demo ? "Waiting for a second measurement" : " "
+        ).foregroundStyle(.secondary)
       } else {
         plot(rows, events, risk)
         HStack(spacing: 10) {
@@ -96,7 +99,7 @@ struct Burndown: View {
         Divider()
         Text("May run out around " + risk.rounded.formatted(.dateTime.weekday().hour().minute()))
           .font(.callout.bold())
-        let unit: Double = limit.duration == 604800 ? 86400 : 3600
+        let unit: Double = reset.timeIntervalSince(now) >= 86400 ? 86400 : 3600
         let budget = (100 - limit.used) * unit / reset.timeIntervalSince(now)
         Text(
           "To last until reset, average "
@@ -130,6 +133,7 @@ struct Burndown: View {
             account.id, limit.label, since: range.lowerBound)
           guard !Task.isCancelled else { return }
           history = rows
+          loaded = true
           loadFailed = false
         } catch {
           if !Task.isCancelled {

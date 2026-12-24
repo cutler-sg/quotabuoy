@@ -69,9 +69,12 @@ extension WindowLimit {
 
   var percent: String { used.formatted(.number.precision(.fractionLength(0...1))) + "%" }
   var color: Color { used >= 90 ? .critical : used >= 75 ? .warning : .mint }
+  // Usage measured before a refill no longer describes the current window.
+  func due(_ now: Date) -> Bool { (reset ?? .distantFuture) <= now }
+  func critical(_ now: Date) -> Bool { used >= 90 && !due(now) }
   func spoken(_ now: Date, remaining: Bool) -> String {
     (remaining ? remainingPercent + " left" : percent + " used")
-      + (reset == nil ? "" : ", resets in " + countdown(now))
+      + (reset == nil ? "" : due(now) ? ", reset due" : ", resets in " + countdown(now))
   }
   func countdown(_ now: Date) -> String {
     guard let reset else { return "" }

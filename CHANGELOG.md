@@ -7,6 +7,12 @@
 - Fix the chart range control occasionally clipping at the edge of the panel.
 - Show Claude and xAI extra spending under accounts that have used up their plan. The row is optional and spending stays out of the rings and iCloud.
 - Prefer recent account readings already held by CLIProxyAPI, then quota plugins it advertises, before relaying a new request.
+- Keep iPhone sharing on when macOS reports an account change for the same Apple Account. If sharing does stop, the overview says why.
+- Keep sharing when a provider reports more than 100% used or repeats a limit.
+- Report a failed connection once with the time of the last readings, a retry button and a link to its settings.
+- Stop marking limits as nearly used up once their refill time has passed.
+- Open Settings and quit with the keyboard from every panel view, and open the overview when a widget or alert points to a limit that no longer exists.
+- Limit the refresh interval to 12 hours so readings do not expire between checks.
 - Identify providers with QuotaBuoy monograms instead of their logos in default builds.
 
 ## [1.1.0](https://github.com/cutler-sg/quotabuoy/releases/tag/v1.1.0) · 2026-12-15

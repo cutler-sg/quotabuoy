@@ -19,14 +19,19 @@ extension Snapshot {
     }
     let rows = accounts.map { account in
       let usage = account.valid(at: now).usage
-      let windows = (usage?.windows ?? []).map { limit in
+      // One value outside the shared format would reject every account, so bound it here.
+      var seen = Set<String>()
+      let windows = (usage?.windows ?? []).compactMap { limit -> Mirror.Limit? in
+        let key = id(Reading(account: account, limit: limit).target)
+        guard limit.used.isFinite, seen.insert(key).inserted else { return nil }
         let name = limit.displayName
         let fallback =
           [604800: "Weekly", 18000: "5 hours", 86400: "Daily"][Int(limit.duration ?? 0)] ?? "Quota"
         return Mirror.Limit(
-          id: id(Reading(account: account, limit: limit).target),
+          id: key,
           label: Mirror.labels.contains(name) ? name : fallback,
-          periodSeconds: limit.duration.map(Int.init), used: limit.used, resetAt: limit.reset)
+          periodSeconds: limit.duration.map(Int.init), used: min(100, max(0, limit.used)),
+          resetAt: limit.reset)
       }
       let grants = (usage?.activeGrants(at: now) ?? []).filter { $0.count > 0 }.map {
         Mirror.Reset(count: $0.count, expiresAt: $0.expires, paused: $0.paused)

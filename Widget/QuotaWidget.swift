@@ -128,7 +128,7 @@ struct QuotaView: View {
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         Text(options.remaining ? limit.remainingPercent : limit.percent).font(
           .title.bold().monospacedDigit()
-        ).foregroundStyle(limit.used >= 90 ? Color.critical : Color.primary)
+        ).foregroundStyle(limit.critical(entry.date) ? Color.critical : Color.primary)
         Spacer(minLength: 0)
         if fresh, limit.risk(at: entry.date, options: options) != nil {
           Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(.warning)

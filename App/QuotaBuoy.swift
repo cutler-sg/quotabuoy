@@ -297,6 +297,27 @@ import UserNotifications
       monitor.snapshot.accounts[i].usage?.extraSpend = ExtraSpend(
         1233, cap: 3000, currency: "SGD", status: "Out of credits")
     }
+    if CommandLine.arguments.contains("--single") {
+      monitor.snapshot.accounts = [monitor.snapshot.accounts[3]]
+      monitor.credits.removeLast()
+    }
+    if CommandLine.arguments.contains("--due") {
+      for i in monitor.snapshot.accounts.indices {
+        monitor.snapshot.accounts[i].usage?.windows[0] = WindowLimit(
+          label: "Weekly", used: 96, reset: .now - 60)
+      }
+    }
+    if CommandLine.arguments.contains("--offline") {
+      monitor.snapshot.issue = "Cannot reach proxy"
+      for i in monitor.snapshot.accounts.indices {
+        monitor.snapshot.accounts[i].issue = "Discovery failed"
+        monitor.snapshot.accounts[i].fetched = .now - 90000 + 7200
+      }
+      if CommandLine.arguments.contains("--empty") { monitor.snapshot.accounts = [] }
+    }
+    #if ICLOUD_MIRROR
+      if CommandLine.arguments.contains("--unshared") { monitor.publisher.demonstrateIssue() }
+    #endif
     if CommandLine.arguments.contains("--accounts") {
       monitor.options = DisplayOptions()
       var rows = Snapshot.example(at: .now).accounts
@@ -316,6 +337,30 @@ import UserNotifications
         + Snapshot.dashboardExample(at: .now).accounts.filter {
           !["claude", "codex"].contains($0.provider)
         }
+    }
+    if CommandLine.arguments.contains("--stress") {
+      func row(_ id: String, _ provider: String, _ used: [Double], _ plan: String?) -> Account {
+        Account(
+          id: id, provider: provider,
+          usage: Usage(
+            windows: used.enumerated().map {
+              WindowLimit(
+                label: $0.offset == 0 ? "Weekly" : "Five Hour Limit \($0.offset)", used: $0.element,
+                reset: $0.offset == 1 ? nil : .now + 40)
+            }, plan: plan), fetched: .now)
+      }
+      let failed = Account(id: "s8", provider: "devin", usage: nil, issue: "Sign in again")
+      let rows = [
+        row("s1", "claude", [99.96, 137.4], "Enterprise Premium Annual"), row("s2", "claude", [0], nil),
+        row("s3", "claude", [100], "Max"), row("s4", "codex", [100, 100], "Business Premium Annual"),
+        row("s5", "gemini", [], "Free"), row("s6", "openai-compatibility", [50], nil),
+        row("s7", "some-very-long-provider-name", [0.04], "A plan name that never seems to end"),
+        failed,
+      ]
+      monitor.options = DisplayOptions()
+      monitor.options[alias: rows[0], connection: nil] = "Research Engineering"
+      monitor.options[alias: rows[3], connection: nil] = "Research Engineering"
+      monitor.snapshot = Snapshot(accounts: rows, checked: .now)
     }
     let editPins = CommandLine.arguments.contains("--edit-pins")
     if editPins || CommandLine.arguments.contains("--paired") {
@@ -411,6 +456,7 @@ final class WidgetNavigation: NSObject, NSApplicationDelegate, UNUserNotificatio
     else { return }
     await MainActor.run {
       guard let reading = Self.monitor.snapshot.readings.first(where: { $0.id == id }) else {
+        show(nil, days: 0)
         return
       }
       if let event = Self.monitor.notices.first(where: {
@@ -424,17 +470,16 @@ final class WidgetNavigation: NSObject, NSApplicationDelegate, UNUserNotificatio
   }
 
   func application(_ application: NSApplication, open urls: [URL]) {
-    guard let url = urls.first,
-      let reading = Self.monitor.snapshot.readings.first(where: { $0.detailURL == url })
-    else { return }
-    show(reading, days: 0)
+    guard let url = urls.first else { return }
+    show(Self.monitor.snapshot.readings.first { $0.detailURL == url }, days: 0)
   }
 
-  private func show(_ reading: Reading, days: Int) {
+  // A widget or alert can outlive its reading. Fall back to the overview.
+  private func show(_ reading: Reading?, days: Int) {
     let view = TimelineView(.periodic(from: .now, by: 30)) { _ in
       Panel(
-        monitor: Self.monitor, now: .now, provider: reading.account.provider,
-        target: reading.target, historyDays: days
+        monitor: Self.monitor, now: .now, provider: reading?.account.provider,
+        target: reading?.target, historyDays: days
       )
     }
     let panel =

@@ -12,16 +12,20 @@ import SwiftUI
   private struct State: Codable {
     var publication = Publication()
     var scope: String?
+    // Why sharing stopped without the user asking. Survives relaunch until it is resolved.
+    var issue: String?
     var salt = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
   }
   @Published private var saved = State() {
     didSet {
-      if let data = try? JSONEncoder().encode(saved) {
+      // Demo renders never start the publisher and must not replace the real state.
+      if monitor != nil, let data = try? JSONEncoder().encode(saved) {
         UserDefaults.standard.set(data, forKey: Self.defaultsKey)
       }
     }
   }
   var publication: Publication { saved.publication }
+  var issue: String? { saved.issue }
   @Published private(set) var status = "Off"
   @Published private(set) var competing: String?
   private weak var monitor: Monitor?
@@ -37,6 +41,9 @@ import SwiftUI
       let previous = try? JSONDecoder().decode(State.self, from: data)
     {
       saved = previous
+      if !previous.publication.enabled {
+        status = previous.issue ?? (previous.publication.owner == nil ? "Off" : "Paused")
+      }
     }
     hidden = UserDefaults.standard.string(forKey: "hiddenProviders") ?? ""
     NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(
@@ -51,12 +58,21 @@ import SwiftUI
     }.store(in: &observers)
     NotificationCenter.default.publisher(for: .CKAccountChanged).receive(on: RunLoop.main).sink {
       [weak self] _ in
-      guard let self else { return }
-      if publication.enabled || publication.deleting {
-        pause("Apple Account changed. Check iCloud before resuming.")
-      }
+      self?.recheck()
     }.store(in: &observers)
     enqueue()
+  }
+  // macOS also posts account changes when the same account refreshes. Publishing compares owners.
+  private func recheck() {
+    guard publication.enabled || publication.deleting else { return }
+    generation += 1
+    pending = true
+    if let task { task.cancel() } else { enqueue() }
+  }
+  func dismissIssue() { saved.issue = nil }
+  func demonstrateIssue() {
+    saved.issue = "Apple Account changed. Turn sharing on again."
+    status = saved.issue ?? "Off"
   }
   func enable(replace: Bool = false) {
     guard let monitor, !monitor.demo, let scope = monitor.connection?.scope, !publication.deleting
@@ -65,7 +81,12 @@ import SwiftUI
     competing = nil
     saved.scope = scope
     saved.publication.enabled = true
+    saved.issue = nil
     enqueue()
+  }
+  private func stop(_ reason: String) {
+    pause(reason)
+    saved.issue = reason
   }
   func pause(_ reason: String = "Paused · Shared readings expire 24 hours after measurement.") {
     generation += 1
@@ -73,6 +94,7 @@ import SwiftUI
     pending = false
     replacing = nil
     saved.publication.enabled = false
+    saved.issue = nil
     status = reason
   }
   func remove() {
@@ -83,7 +105,7 @@ import SwiftUI
   func enqueue() {
     guard let monitor, !monitor.demo, publication.enabled || publication.deleting else { return }
     if !publication.deleting && saved.scope != monitor.connection?.scope {
-      pause("Connection changed. Enable sharing for the new connection.")
+      stop("Connection changed. Enable sharing for the new connection.")
       return
     }
     pending = true
@@ -132,6 +154,7 @@ import SwiftUI
           pending = false
         } else {
           saved.publication = result
+          saved.issue = nil
           status = "Sharing with iPhone"
         }
         delay = 5
@@ -145,20 +168,27 @@ import SwiftUI
             pause("Another Mac owns the shared readings. Nothing removed.")
           } else {
             competing = cloud.fetchedSource
-            pause("Another Mac is sharing. Replace it only if you want to switch sources.")
+            stop("Another Mac is sharing. Replace it only if you want to switch sources.")
           }
         case MirrorError.removed:
           saved = State()
-          pause("Shared data was removed. Enable sharing to start again.")
+          stop("Shared data was removed. Enable sharing to start again.")
+        case MirrorError.restricted where !publication.deleting,
+          MirrorError.signedOut where !publication.deleting:
+          // Keep the choice. The next reading or account change tries again for the same owner.
+          let reason = "Sign in to iCloud on this Mac to keep sharing."
+          saved.issue = reason
+          status = reason
+          return
         case MirrorError.changed, MirrorError.restricted, MirrorError.signedOut:
           if publication.deleting {
             pause("Removal pending. Return to the original Apple Account and retry.")
           } else {
             saved = State()
-            pause("Check your Apple Account and enable sharing again.")
+            stop("Apple Account changed. Turn sharing on again.")
           }
         case MirrorError.invalid, MirrorError.upgrade, MirrorError.overflow, is DecodingError:
-          pause("Snapshot invalid, too large or incompatible. Check app versions.")
+          stop("Snapshot invalid, too large or incompatible. Check app versions.")
         default:
           if let ck,
             [
@@ -166,7 +196,7 @@ import SwiftUI
               .notAuthenticated, .invalidArguments,
             ].contains(ck.code)
           {
-            pause("Check iCloud storage, sign-in and QuotaBuoy permissions.")
+            stop("Check iCloud storage, sign-in and QuotaBuoy permissions.")
           } else {
             status =
               publication.deleting
@@ -178,6 +208,32 @@ import SwiftUI
           }
         }
       }
+    }
+  }
+}
+struct SharingNotice: View {
+  @ObservedObject var publisher: MacPublisher
+  let open: () -> Void
+  var body: some View {
+    if let issue = publisher.issue {
+      HStack(spacing: 8) {
+        Button(action: open) {
+          HStack(spacing: 9) {
+            Image(systemName: "exclamationmark.icloud").font(.system(size: 14)).frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+              Text("iPhone sharing stopped").fontWeight(.semibold)
+              Text(issue).foregroundStyle(.primary.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+          }.contentShape(Rectangle())
+        }.help("Open iCloud settings")
+        Button(action: publisher.dismissIssue) {
+          Image(systemName: "xmark").font(.caption.bold()).frame(width: 22, height: 24)
+            .contentShape(Rectangle())
+        }.accessibilityLabel("Dismiss sharing notice").help("Dismiss")
+      }.foregroundStyle(.warning).padding(.leading, 17).padding(.trailing, 11)
+        .padding(.vertical, 8).background(Color.warning.opacity(0.08))
     }
   }
 }
@@ -206,7 +262,11 @@ struct CloudPreferences: View {
         )
       }
       Section("Sync status") {
-        Text(publisher.status)
+        if publisher.issue != nil {
+          Label(publisher.status, systemImage: "exclamationmark.triangle").foregroundStyle(.warning)
+        } else {
+          Text(publisher.status)
+        }
         if let date = publisher.publication.uploaded {
           LabeledContent("Last upload", value: date.formatted())
         }

@@ -148,7 +148,9 @@ private struct RefreshEditor: View {
   @ObservedObject var monitor: Monitor
   @State private var draft = ""
   private var minutes: Int? { Int(draft) }
-  private var valid: Bool { (minutes ?? 0) >= RefreshInterval.minimum }
+  private var valid: Bool {
+    (RefreshInterval.minimum...RefreshInterval.maximum).contains(minutes ?? 0)
+  }
   var body: some View {
     LabeledContent {
       HStack(spacing: 6) {
@@ -157,12 +159,12 @@ private struct RefreshEditor: View {
           .accessibilityLabel("Refresh interval in minutes")
         Stepper("Minutes") {
           if let minutes, minutes < Int.max {
-            draft = String(max(RefreshInterval.minimum, minutes + 1))
+            draft = String(RefreshInterval(minutes: minutes + 1).minutes)
           } else {
             draft = String(RefreshInterval.standard.minutes)
           }
         } onDecrement: {
-          if let minutes, minutes > RefreshInterval.minimum { draft = String(minutes - 1) }
+          if let minutes, minutes > RefreshInterval.minimum { draft = String(RefreshInterval(minutes: minutes - 1).minutes) }
         }.labelsHidden()
         Text("min")
         Button("Apply") {
@@ -171,7 +173,7 @@ private struct RefreshEditor: View {
       }
     } label: {
       Text("Refresh every")
-      Text("Minimum 4 minutes · Default 10").foregroundStyle(valid ? Color.secondary : .warning)
+      Text("4 minutes to 12 hours · Default 10").foregroundStyle(valid ? Color.secondary : .warning)
     }.onAppear { draft = String(monitor.interval.minutes) }
   }
 }
