@@ -123,7 +123,7 @@ struct AccountGroup: View {
           if let limit {
             meter(account, limit)
           } else {
-            Text(target == nil ? "No quota" : "Pin unavailable").foregroundStyle(.warning)
+            Text(target != nil ? "Pin unavailable" : account.issue == nil ? "No quota" : "Check account").foregroundStyle(.warning)
           }
         }.frame(height: 41).contentShape(Rectangle())
       }.help(
@@ -147,7 +147,7 @@ struct AccountGroup: View {
     VStack(alignment: .trailing, spacing: 2) {
       Text(options.remaining ? limit.remainingPercent : limit.percent)
         .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(limit.used >= 90 ? Color.critical : Color.primary)
+        .foregroundStyle(limit.critical(now) ? Color.critical : Color.primary)
       Text(fresh ? (limit.reset == nil ? "—" : limit.countdown(now)) : "Cached")
         .foregroundStyle(fresh ? Color.primary.opacity(0.75) : .warning)
     }.monospacedDigit().frame(width: 54, alignment: .trailing)
@@ -225,7 +225,7 @@ struct AccountComparison: View {
             Circle().fill(tint).frame(width: 5, height: 5).accessibilityLabel("Menu bar ring")
           }
           Text(options.remaining ? limit.remainingPercent : limit.percent)
-            .fontWeight(.semibold).foregroundStyle(limit.used >= 90 ? Color.critical : Color.primary)
+            .fontWeight(.semibold).foregroundStyle(limit.critical(now) ? Color.critical : Color.primary)
         }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
         Meter(limit: limit, remaining: options.remaining, tint: tint, marker: nil)
       }.frame(width: 94, height: 36).contentShape(Rectangle())

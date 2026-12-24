@@ -58,7 +58,7 @@ struct MenuLabel: View {
     }
     let warning =
       monitor.visibleCredits.contains { $0.low(monitor.creditSettings) }
-      || snapshot.windows.contains { $0.used >= 90 } || snapshot.issue != nil
+      || snapshot.windows.contains { $0.critical(.now) } || snapshot.issue != nil
       || snapshot.accounts.contains { $0.issue != nil || ($0.usage?.balance ?? 20) < 20 }
     let strip = DialStrip(dials: dials, urgent: urgent, warning: warning, remaining: remaining)
     let summary = dials.map { dial in

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 
@@ -660,4 +661,63 @@ struct Fake: Source {
   let enabled = Decode.xai(["config": ["monthlyLimit": 1000, "used": 1300, "onDemandCap": 600]])
   #expect(enabled.extraSpend?.status == "Estimated from monthly usage")
   #expect(enabled.extraSpend?.percent == 50)
+}
+
+@Test func refilledWindowsStopWarning() {
+  let now = Date(timeIntervalSince1970: 1_800_000_000)
+  let live = WindowLimit(label: "Weekly", used: 96, reset: now + 60)
+  let refilled = WindowLimit(label: "Weekly", used: 96, reset: now)
+  #expect(live.critical(now) && !live.due(now))
+  #expect(!refilled.critical(now) && refilled.due(now))
+  #expect(WindowLimit(label: "Weekly", used: 96).critical(now))
+  #expect(refilled.spoken(now, remaining: false) == "96% used, reset due")
+  let snapshot = Snapshot(accounts: [
+    Account(id: "a", provider: "claude", usage: Usage(windows: [refilled]), fetched: now)
+  ])
+  #expect(
+    snapshot.highlights(
+      at: now, options: DisplayOptions(), dials: snapshot.providers, notices: []
+    ).isEmpty)
+}
+
+@Test func failedConnectionReportsOnce() {
+  let now = Date(timeIntervalSince1970: 1_800_000_000)
+  var snapshot = Snapshot.dashboardExample(at: now)
+  snapshot.issue = "Cannot reach proxy"
+  for i in snapshot.accounts.indices {
+    snapshot.accounts[i].issue = "Discovery failed"
+    snapshot.accounts[i].fetched = now - Double(i) * 60 - 60
+  }
+  let rows = snapshot.highlights(
+    at: now, options: DisplayOptions(), dials: snapshot.providers, notices: [])
+  #expect(rows.map(\.id) == ["offline"])
+  guard case .offline(let issue, let last) = rows[0] else { return }
+  #expect(issue == "Cannot reach proxy" && last == now - 60)
+  #expect(snapshot.accounts.allSatisfy(snapshot.explains))
+  snapshot.accounts[1].fetched = now - 7200
+  #expect(!snapshot.explains(snapshot.accounts[1]))
+  snapshot.issue = nil
+  #expect(!snapshot.explains(snapshot.accounts[0]))
+}
+
+@Test func sharingSurvivesUnusualReadings() throws {
+  let now = Date(timeIntervalSince1970: 1_800_000_000)
+  let snapshot = Snapshot(accounts: [
+    Account(
+      id: "a", provider: "claude",
+      usage: Usage(windows: [
+        WindowLimit(label: "Weekly", used: 137.4), WindowLimit(label: "Weekly", used: 12),
+        WindowLimit(label: "Daily", used: -4), WindowLimit(label: "Monthly", used: .nan),
+      ]), fetched: now)
+  ])
+  let mirror = snapshot.projected(
+    source: "mac", key: SymmetricKey(size: .bits256), options: DisplayOptions(), hidden: "",
+    now: now)
+  let shared = try Mirror.decode(mirror.encoded(now: now), now: now)
+  #expect(shared.accounts[0].windows.map(\.used) == [100, 0])
+}
+
+@Test func refreshIntervalStaysWithinReadingLifetime() {
+  #expect(RefreshInterval(minutes: 1).minutes == 4)
+  #expect(RefreshInterval(minutes: .max).minutes == 720)
 }

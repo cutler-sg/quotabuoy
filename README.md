@@ -109,7 +109,7 @@ QuotaBuoy tries the v8 management API and falls back to v0. For Claude, Codex an
 
 **How does the forecast work?** The marker shows time elapsed or remaining. For weekly limits, QuotaBuoy compares the last 48 hours with the most recent 24. It uses the slower rate when both agree on a shortfall. Sparse data, stale readings, resets and significant gaps suppress the estimate. Provider corrections can look like early resets.
 
-**How often does it refresh?** Every 10 minutes by default, with a minimum of four minutes. Rate limiting can delay checks. Keep the app running for new measurements. WidgetKit controls when desktop widgets redraw.
+**How often does it refresh?** Every 10 minutes by default, and any interval from four minutes to 12 hours. Rate limiting can delay checks. Keep the app running for new measurements. WidgetKit controls when desktop widgets redraw.
 
 **Can I use a provider API key directly?** Live monitoring requires CLIProxyAPI management access. A Claude or OpenAI API key alone won't work.
 

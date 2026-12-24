@@ -135,7 +135,7 @@ struct CreditSection: View {
               Text(monitor.creditStorageError ? "History unavailable" : "Check connection")
                 .foregroundStyle(alert)
             } else if collapsed {
-              Text("\(rows.count) accounts")
+              Text(counted(rows.count, "account"))
             }
             Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.caption2)
           }.padding(.horizontal, 17).frame(height: 32).contentShape(Rectangle())
@@ -278,7 +278,7 @@ struct CreditDetail: View {
         if let tier = row.report?.tier { Text(tier).foregroundStyle(.secondary) }
         Spacer()
         if let date = row.fetched {
-          Text("Checked " + date.formatted(date: .omitted, time: .shortened)).font(.caption)
+          Text("Checked " + clock(date, now)).font(.caption)
             .foregroundStyle(.secondary)
         }
         Link(

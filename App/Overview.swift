@@ -25,6 +25,15 @@ struct Overview: View {
 
   private func summary(_ message: Highlight?) -> (String, String) {
     switch message {
+    case .offline(let issue, let last):
+      let retry = snapshot.retry.flatMap { $0 > now ? $0 : nil }
+      return (
+        issue,
+        [
+          last.map { "Showing readings from " + clock($0, now) },
+          retry.map { "Next try " + clock($0, now) },
+        ].compactMap { $0 }.joined(separator: " · ")
+      )
     case .stale(let account):
       return (
         snapshot.title(account, options)
@@ -45,7 +54,9 @@ struct Overview: View {
       return (
         snapshot.title(reading.account, options) + " · "
           + (remaining ? limit.remainingPercent + " left" : limit.percent + " used"),
-        limit.displayName + (limit.reset == nil ? "" : " · refills in " + limit.countdown(now))
+        limit.displayName
+          + (limit.reset == nil
+            ? "" : limit.due(now) ? " · Reset due" : " · refills in " + limit.countdown(now))
       )
     case .expiry(let account, let date):
       return (
@@ -68,12 +79,16 @@ struct Overview: View {
         name + "In " + limit.countdown(now) + " · " + value
       )
     case nil:
-      return ("\(snapshot.providers.count) providers", "\(snapshot.windows.count) quota windows")
+      return (
+        counted(snapshot.providers.count, "provider"),
+        counted(snapshot.windows.count, "quota window")
+      )
     }
   }
 
   private func open(_ message: Highlight?) {
     switch message {
+    case .offline: settings(.connection)
     case .stale(let account): select(account.provider, QuotaTarget(account: account.id, label: ""))
     case .risk(let reading), .refill(let reading): select(reading.account.provider, reading.target)
     case .early(let event, let reading): inspect(event, reading)
@@ -170,6 +185,19 @@ struct Overview: View {
     }.padding(.horizontal, 36).padding(.top, 14).padding(.bottom, 24)
   }
 
+  private func unreachable(_ issue: String) -> some View {
+    VStack(spacing: 10) {
+      Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.warning)
+        .font(.system(size: 13, weight: .semibold)).multilineTextAlignment(.center)
+      if let retry = snapshot.retry, retry > now { Text("Next try " + clock(retry, now)) }
+      HStack {
+        Button("Try again", action: monitor.refresh)
+          .disabled((snapshot.retry ?? .distantPast) > now)
+        Button("Connection settings") { settings(.connection) }
+      }.buttonStyle(.bordered).font(.body)
+    }.padding(.horizontal, 24).padding(.vertical, 22).frame(maxWidth: .infinity)
+  }
+
   var body: some View {
     let providers = snapshot.providers(options: options)
     let height = max(168, min(560, (NSScreen.main?.visibleFrame.height ?? 800) - 205))
@@ -182,18 +210,20 @@ struct Overview: View {
           QuotaModePicker(remaining: $remaining)
         }
       }.padding(.horizontal, 17).frame(height: 42)
-      if let issue = snapshot.issue {
-        Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.warning).padding(7)
-      }
       if providers.isEmpty {
         if monitor.needsSetup {
           setup
+        } else if let issue = snapshot.issue, !monitor.busy {
+          unreachable(issue)
         } else {
           Text(monitor.busy ? "Checking accounts…" : "No enabled accounts").font(.body).padding(24)
         }
       } else {
         banner(providers)
       }
+      #if ICLOUD_MIRROR
+        SharingNotice(publisher: monitor.publisher) { settings(.cloud) }
+      #endif
       let rows = VStack(spacing: 0) {
         ForEach(providers) { dial in
           let group = snapshot.accounts.filter { $0.provider == dial.id }
@@ -211,7 +241,8 @@ struct Overview: View {
               ProviderRow(
                 dial: dial, account: account, now: now, remaining: remaining,
                 options: options,
-                subtitle: dial.subtitle(accounts: snapshot.accounts, now: now, remaining: remaining)
+                subtitle: dial.subtitle(accounts: snapshot.accounts, now: now, remaining: remaining),
+                explained: snapshot.explains(account)
               ) {
                 select(dial.id, dial.pins?.primary ?? QuotaTarget(account: account.id, label: ""))
               }
@@ -237,8 +268,10 @@ struct Overview: View {
           Button(action: resets) {
             Label(
               snapshot.accounts.count > providers.count
-                ? "\(providers.count) providers · \(snapshot.accounts.count) accounts"
-                : "\(providers.count) providers · \(snapshot.windows.count) windows",
+                ? counted(providers.count, "provider") + " · "
+                  + counted(snapshot.accounts.count, "account")
+                : counted(providers.count, "provider") + " · "
+                  + counted(snapshot.windows.count, "window"),
               systemImage: "calendar")
           }.help("All refills and manual reset expiries")
         }
@@ -246,7 +279,7 @@ struct Overview: View {
         Text(
           monitor.busy
             ? "Checking…"
-            : snapshot.checked.map { "Checked " + $0.formatted(date: .omitted, time: .shortened) }
+            : snapshot.checked.map { "Checked " + clock($0, now) }
               ?? "Not checked"
         ).foregroundStyle(.secondary)
         Button {
@@ -278,7 +311,6 @@ struct Overview: View {
       dark ? Color.white : Color.black
     ).frame(width: 382)
       .fixedSize(horizontal: true, vertical: true)
-      .background { shortcuts }
       .contextMenu { commands }
   }
 
@@ -287,15 +319,6 @@ struct Overview: View {
     Button("Connection settings…") { settings(.connection) }
     Divider()
     Button("Quit QuotaBuoy") { NSApp.terminate(nil) }
-  }
-
-  // Shortcuts inside a closed menu are not reliably dispatched from the menu bar panel.
-  private var shortcuts: some View {
-    Group {
-      Button("Settings") { settings(.general) }.keyboardShortcut(",")
-      Button("Connection settings") { settings(.connection) }.keyboardShortcut("k")
-      Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
-    }.opacity(0).allowsHitTesting(false).accessibilityHidden(true)
   }
 }
 
@@ -307,6 +330,8 @@ private struct ProviderRow: View {
   let remaining: Bool
   let options: DisplayOptions
   let subtitle: String
+  // The banner already dates readings that stopped together when the connection failed.
+  let explained: Bool
   let select: () -> Void
   @State private var hover = false
   private var timeHint: String {
@@ -329,7 +354,7 @@ private struct ProviderRow: View {
             }
             if dial.stale { Image(systemName: "exclamationmark.circle").foregroundStyle(.warning) }
           }
-          if !account.fresh(now, options), let date = account.fetched {
+          if !explained, !account.fresh(now, options), let date = account.fetched {
             Text("Cached " + date.formatted(.relative(presentation: .numeric))).foregroundStyle(
               .warning)
           } else {
@@ -345,7 +370,7 @@ private struct ProviderRow: View {
           VStack(alignment: .trailing, spacing: 2) {
             Text(remaining ? peak.remainingPercent : peak.percent)
               .font(.system(size: 15, weight: .semibold)).foregroundStyle(
-                peak.used >= 90 ? Color.critical : (scheme == .dark ? .white : .black))
+                peak.critical(now) ? Color.critical : (scheme == .dark ? .white : .black))
             Text(peak.reset == nil ? "—" : peak.countdown(now)).foregroundStyle(
               .primary.opacity(0.75))
           }.frame(width: 54, alignment: .trailing)
@@ -414,7 +439,7 @@ private struct PinnedProvider: View {
           ).frame(width: 70)
           Text(options.remaining ? limit.remainingPercent : limit.percent)
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(limit.used >= 90 ? Color.critical : Color.primary)
+            .foregroundStyle(limit.critical(now) ? Color.critical : Color.primary)
             .frame(width: 49, alignment: .trailing)
           Text(fresh ? (limit.reset == nil ? "—" : limit.countdown(now)) : "Cached")
             .foregroundStyle(fresh ? Color.primary.opacity(0.75) : .warning)

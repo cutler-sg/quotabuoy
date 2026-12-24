@@ -73,12 +73,14 @@ extension Snapshot {
 
 struct RefreshInterval: Equatable, Sendable {
   static let minimum = 4
+  // Readings expire after 24 hours and count as fresh for two intervals.
+  static let maximum = 720
   static let standard = RefreshInterval(minutes: 10)
   let minutes: Int
   var seconds: TimeInterval { Double(minutes) * 60 }
 
   init(minutes: Int) {
-    self.minutes = max(Self.minimum, minutes)
+    self.minutes = min(Self.maximum, max(Self.minimum, minutes))
   }
 
   func isDue(_ snapshot: Snapshot, at now: Date) -> Bool {
